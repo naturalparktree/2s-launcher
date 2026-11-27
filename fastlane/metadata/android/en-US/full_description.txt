@@ -6,7 +6,7 @@
 <li>Keys 1-9 open an app, holding 1-9 calls a speed-dial contact</li>
 <li>Type to find, like texting</li>
 <li>Key sounds: dial tones, beep, chiptune, bubble, click</li>
-<li>Backup and restore of all settings to a file</li>
+<li>Backup and restore of all settings to a file, optionally protected with a password</li>
 </ul>
 <p>No internet permission, no ads, no tracking. Call and End keys are never intercepted.</p>
 <p>Some extras (notifications on the home screen, Silent mode, ringtone, TT990 shortcut keys) need a one-time permission grant with adb. See the README for the commands.</p>

@@ -102,6 +102,9 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
     /** True on the key-assignment page (12 rows, no preview). */
     var settingsKeysPage = false
         set(v) { field = v; invalidate() }
+    /** Centre soft-key label on sub pages ("Pick", or "OK" on the password page). */
+    var settingsOk = "Pick"
+        set(v) { field = v; invalidate() }
     /** True when the ring is used to pick an app for a key. */
     var picking = false
         set(v) { field = v; invalidate() }
@@ -273,7 +276,7 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
     private fun drawSettings(c: Canvas) {
         val softTop = H - SOFT_H
         if (settingsKeysPage) {
-            theme.drawSoftKeys(c, RectF(0f, softTop, W, H), "Back", "Pick", "")
+            theme.drawSoftKeys(c, RectF(0f, softTop, W, H), "Back", settingsOk, "")
             var top = STATUS_H + 6
             settingRows.forEachIndexed { i, (label, value) ->
                 theme.drawSettingRow(c, RectF(10f, top, W - 14, top + 28), label, value, i == settingSel)

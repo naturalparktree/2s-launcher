@@ -25,6 +25,8 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import com.tt990.launcher.data.AppEntry
 import com.tt990.launcher.data.AppSlots
+import com.tt990.launcher.data.BackupCrypto
+import kotlin.concurrent.thread
 import com.tt990.launcher.data.NotifItem
 import com.tt990.launcher.data.NotifStore
 import com.tt990.launcher.ui.NotifRow
@@ -118,7 +120,7 @@ class MainActivity : Activity() {
     // Sub pages: Keys (1-9 + 3 shortcut keys), Speed dial (hold 1-9).
     // Everything is pending until Save; Cancel restores the saved state.
 
-    private enum class Page { MAIN, KEYS, DIAL }
+    private enum class Page { MAIN, KEYS, DIAL, PASS }
     private var page = Page.MAIN
 
     private var pendingSlots: MutableList<String>? = null
@@ -142,6 +144,8 @@ class MainActivity : Activity() {
     private fun setPage(p: Page, sel: Int) {
         page = p
         view.settingsKeysPage = p != Page.MAIN
+        view.settingsOk = if (p == Page.PASS) "OK" else "Pick"
+        if (p != Page.PASS) clearPass()
         view.settingSel = sel
         updateSettingRows()
     }
@@ -159,6 +163,7 @@ class MainActivity : Activity() {
                 view.settingRows = (0 until 9).map { i -> "Hold ${i + 1}" to (dialName(pendingDial!![i]) ?: "(empty)") }
                 return
             }
+            Page.PASS -> { view.settingRows = passRows(); return }
             Page.MAIN -> {}
         }
         val l = look
@@ -192,6 +197,7 @@ class MainActivity : Activity() {
     private fun closeSettings(save: Boolean) {
         val l = pending ?: return
         pending = null
+        clearPass()
         val newSlots = pendingSlots
         val newDock = pendingDock
         val newDial = pendingDial
@@ -224,8 +230,9 @@ class MainActivity : Activity() {
     } catch (e: SecurityException) { false }
 
     /** Keys on the settings screen. Returns true if used. */
-    private fun settingsKey(keyCode: Int): Boolean {
+    private fun settingsKey(keyCode: Int, event: KeyEvent): Boolean {
         if (view.mode != CarouselView.Mode.SETTINGS) return false
+        if (page == Page.PASS) return passKey(keyCode, event)
         val sub = page != Page.MAIN
         when (keyCode) {
             KeyEvent.KEYCODE_DPAD_UP -> { view.settingSel = Math.floorMod(view.settingSel - 1, view.settingRows.size); updateSettingRows() }
@@ -238,7 +245,7 @@ class MainActivity : Activity() {
                 view.settingSel == 4 -> pickRingtone()
                 view.settingSel == 5 -> setPage(Page.KEYS, 0)
                 view.settingSel == 6 -> setPage(Page.DIAL, 0)
-                view.settingSel == 7 -> if (backupRestore) pickRestoreFile() else saveBackup()
+                view.settingSel == 7 -> if (backupRestore) pickRestoreFile() else openPass(restoreRoot = null)
                 else -> closeSettings(save = true)
             }
             KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SOFT_LEFT -> settingsBack()
@@ -253,6 +260,7 @@ class MainActivity : Activity() {
         when (page) {
             Page.KEYS -> setPage(Page.MAIN, 5)
             Page.DIAL -> setPage(Page.MAIN, 6)
+            Page.PASS -> if (!passBusy) setPage(Page.MAIN, 7)
             Page.MAIN -> closeSettings(save = false)
         }
     }
@@ -453,7 +461,8 @@ class MainActivity : Activity() {
         return root.toString(2)
     }
 
-    private fun saveBackup() {
+    /** Saves the backup; with a [password] it's encrypted (off the UI thread, key derivation is slow). */
+    private fun saveBackup(password: CharArray?) {
         // Save the pending settings first so the backup holds what's on screen.
         val l = pending
         if (l != null) {
@@ -461,7 +470,34 @@ class MainActivity : Activity() {
             slots.save(pendingSlots!!, pendingDock!!)
             saveDial(pendingDial!!)
         }
-        val bytes = backupJson().toByteArray()
+        val json = backupJson()
+        if (password == null) {
+            writeBackup(json.toByteArray(), "Saved to Download")
+            if (page == Page.PASS) setPage(Page.MAIN, 7)
+            return
+        }
+        passBusy = true
+        updateSettingRows()
+        thread {
+            val t0 = android.os.SystemClock.uptimeMillis()
+            val body = try {
+                BackupCrypto.encrypt(json.toByteArray(), password)
+            } catch (e: Exception) {
+                Log.w(TAG, "encrypt", e); null
+            } finally {
+                password.fill('\u0000')
+            }
+            if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "encrypt ${android.os.SystemClock.uptimeMillis() - t0} ms")
+            runOnUiThread {
+                passBusy = false
+                if (body == null) view.flash("Backup failed") else writeBackup(body.toByteArray(), "Saved with password")
+                if (page == Page.PASS && pending != null) setPage(Page.MAIN, 7)
+            }
+        }
+    }
+
+    /** Writes Download/2s-launcher-backup.json (reusing the file we made last time if it's still there). */
+    private fun writeBackup(bytes: ByteArray, done: String) {
         val cr = contentResolver
         fun write(u: Uri) = cr.openOutputStream(u, "wt")!!.use { it.write(bytes) }
         try {
@@ -479,7 +515,7 @@ class MainActivity : Activity() {
                 write(u)
                 settings.edit().putString(KEY_BACKUP_URI, u.toString()).apply()
             }
-            view.flash("Saved to Download")
+            view.flash(done)
         } catch (e: Exception) {
             Log.w(TAG, "backup", e)
             view.flash("Backup failed")
@@ -493,10 +529,26 @@ class MainActivity : Activity() {
     }
 
     private fun restoreBackup(uri: Uri) {
-        try {
+        val root = try {
             val text = contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() }
-            val root = JSONObject(text)
-            if (root.optString("app") != "2s launcher") { view.flash("Not a 2s backup"); return }
+            JSONObject(text)
+        } catch (e: Exception) {
+            Log.w(TAG, "restore", e)
+            view.flash("Can't read backup"); return
+        }
+        if (root.optString("app") != "2s launcher") { view.flash("Not a 2s backup"); return }
+        if (BackupCrypto.isEncrypted(root)) {
+            if (pending == null) openSettings()
+            openPass(restoreRoot = root)
+            return
+        }
+        applyRestore(root)
+    }
+
+    /** Restores a plain (or decrypted) backup and goes back to idle. */
+    private fun applyRestore(root: JSONObject) {
+        try {
+            if (root.optString("app") != "2s launcher" || BackupCrypto.isEncrypted(root)) { view.flash("Not a 2s backup"); return }
             val keepUri = settings.getString(KEY_BACKUP_URI, null)
             for (f in backupFiles) {
                 val o = root.optJSONObject(f) ?: continue
@@ -520,6 +572,7 @@ class MainActivity : Activity() {
             view.flash("Can't read backup"); return
         }
         pending = null; pendingSlots = null; pendingDock = null; pendingDial = null
+        clearPass()
         pickIndex = -1; view.picking = false
         page = Page.MAIN; view.settingsKeysPage = false
         saved = loadLook()
@@ -529,6 +582,136 @@ class MainActivity : Activity() {
         view.mode = CarouselView.Mode.IDLE
         refresh()
         view.flash("Restored")
+    }
+
+    // ---- backup password page ------------------------------------------------------------
+    // Multi-tap like texting (1 = symbols, 0 = space/0), Left deletes, * switches case, OK is done.
+    // Saving asks twice; empty = plain backup. Restoring an encrypted file asks once.
+    // Key tones on this page are all the same sound, so they don't give the digits away.
+
+    private val PASS_TAP = TAP + (KeyEvent.KEYCODE_1 to ".,?!-_@1")
+    /** Non-null while asking for the password of this encrypted backup. */
+    private var passRestore: JSONObject? = null
+    private val passText = arrayOf(StringBuilder(), StringBuilder())
+    private var passTapKey = -1
+    private var passTapTime = 0L
+    private var passBusy = false
+    private val passMask = Runnable { passTapKey = -1; if (page == Page.PASS) updateSettingRows() }
+
+    private val passFields get() = if (passRestore != null) 1 else 2
+
+    private fun openPass(restoreRoot: JSONObject?) {
+        clearPass()
+        passRestore = restoreRoot
+        setPage(Page.PASS, 0)
+    }
+
+    private fun clearPass() {
+        view.removeCallbacks(passMask)
+        passText.forEach { sb -> for (i in sb.indices) sb.setCharAt(i, '\u0000'); sb.setLength(0) }
+        passRestore = null
+        passTapKey = -1
+    }
+
+    private fun passRows(): List<Pair<String, String>> {
+        fun field(i: Int): String {
+            if (passBusy) return if (i == 0) "Please wait..." else ""
+            val t = passText[i]
+            val sel = view.settingSel == i
+            if (t.isEmpty()) return if (sel) "_" else "(empty)"
+            val showLast = sel && passTapKey >= 0
+            val masked = "*".repeat(t.length - if (showLast) 1 else 0) + if (showLast) t.last().toString() else ""
+            return masked + if (sel) "_" else ""
+        }
+        val save = passRestore == null
+        return buildList {
+            add("Password" to field(0))
+            if (save) add("Repeat" to field(1))
+            add("Delete" to "Left")
+            add("Case" to "*")
+            if (save) add("No password" to "plain file")
+        }
+    }
+
+    private fun passKey(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK) return false   // handled on key up (tracked)
+        if (passBusy) return true
+        val t = passText[view.settingSel.coerceIn(0, passFields - 1)]
+        when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
+                view.settingSel = Math.floorMod(view.settingSel + if (keyCode == KeyEvent.KEYCODE_DPAD_UP) -1 else 1, passFields)
+                passTapKey = -1
+            }
+            KeyEvent.KEYCODE_DPAD_LEFT -> { if (t.isNotEmpty()) t.setLength(t.length - 1); passTapKey = -1 }
+            KeyEvent.KEYCODE_STAR -> if (t.isNotEmpty()) {
+                val c = t.last()
+                t.setCharAt(t.length - 1, if (c.isUpperCase()) c.lowercaseChar() else c.uppercaseChar())
+            }
+            in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> if (event.repeatCount == 0) passType(t, keyCode)
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { passDone(); return true }
+            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SOFT_LEFT -> { settingsBack(); return true }
+            else -> {}
+        }
+        updateSettingRows()
+        return true
+    }
+
+    private fun passType(t: StringBuilder, keyCode: Int) {
+        val letters = PASS_TAP[keyCode] ?: return
+        val now = android.os.SystemClock.uptimeMillis()
+        if (keyCode == passTapKey && now - passTapTime < 1000 && t.isNotEmpty()) {
+            val last = t.last()
+            val next = letters[(letters.indexOf(last.lowercaseChar()) + 1) % letters.length]
+            t.setCharAt(t.length - 1, if (last.isUpperCase()) next.uppercaseChar() else next)
+        } else if (t.length < 64) {
+            t.append(letters[0])
+        }
+        passTapKey = keyCode; passTapTime = now
+        view.removeCallbacks(passMask)
+        view.postDelayed(passMask, 1000)
+    }
+
+    private fun passChars(i: Int) = CharArray(passText[i].length) { passText[i][it] }
+
+    private fun passDone() {
+        val root = passRestore
+        if (root == null) {
+            val a = passText[0]; val b = passText[1]
+            if (!a.contentEquals(b)) {
+                b.setLength(0); view.settingSel = 1; updateSettingRows()
+                view.flash("Passwords differ")
+                return
+            }
+            saveBackup(if (a.isEmpty()) null else passChars(0))
+            return
+        }
+        if (passText[0].isEmpty()) { view.flash("Type the password"); return }
+        val pw = passChars(0)
+        passBusy = true
+        updateSettingRows()
+        thread {
+            val result: Any? = try {
+                JSONObject(BackupCrypto.decrypt(root, pw).decodeToString())
+            } catch (e: BackupCrypto.WrongPassword) {
+                e
+            } catch (e: Exception) {
+                Log.w(TAG, "decrypt", e); null
+            } finally {
+                pw.fill('\u0000')
+            }
+            runOnUiThread {
+                passBusy = false
+                when (result) {
+                    is JSONObject -> applyRestore(result)
+                    is BackupCrypto.WrongPassword -> {
+                        passText[0].setLength(0); passTapKey = -1
+                        if (page == Page.PASS) updateSettingRows()
+                        view.flash("Wrong password")
+                    }
+                    else -> { if (page == Page.PASS) setPage(Page.MAIN, 7); view.flash("Can't read backup") }
+                }
+            }
+        }
     }
 
     // ---- key tones -------------------------------------------------------------------------
@@ -790,11 +973,15 @@ class MainActivity : Activity() {
     // In the All ring, 2-9 type a T9 search instead.
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        Log.i(TAG, "key down $keyCode ${KeyEvent.keyCodeToString(keyCode)} r=${event.repeatCount}")
+        // On the password page keys are never logged, and every typing key plays the same tone.
+        val secret = view.mode == CarouselView.Mode.SETTINGS && page == Page.PASS
+        // Off by default. Debug: adb shell setprop log.tag.TT990 DEBUG
+        if (!secret && Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, "key down $keyCode ${KeyEvent.keyCodeToString(keyCode)} r=${event.repeatCount}")
         val menu = view.mode == CarouselView.Mode.MENU
-        if (event.repeatCount == 0) keyTone(keyCode)
+        val typing = keyCode in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 || keyCode == KeyEvent.KEYCODE_STAR
+        if (event.repeatCount == 0) keyTone(if (secret && typing) KeyEvent.KEYCODE_DPAD_CENTER else keyCode)
         if (pickerKey(keyCode, event)) return true
-        if (settingsKey(keyCode)) return true
+        if (settingsKey(keyCode, event)) return true
         if (notifKey(keyCode)) return true
         if (keyCode == KeyEvent.KEYCODE_STAR) { nextPalette(); return true }
         if (keyCode == KeyEvent.KEYCODE_POUND) { openSettings(); return true }

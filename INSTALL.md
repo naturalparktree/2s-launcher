@@ -74,6 +74,10 @@ To get updates automatically, add `https://github.com/naturalparktree/2s-launche
 
 Settings (`#`) > Backup > **Save** writes `Download/2s-launcher-backup.json`: theme, palettes, keys and speed dial. Copy that file over, install, then Settings > Backup > **Restore** and pick it.
 
+Save asks for a password (typed twice). With one, the file is encrypted (AES-256) and Restore asks for it again. Leave it empty for a plain file. The backup holds your speed-dial names and numbers, and anything in Download can be read by other apps with file access, so a password is a good idea. There is no way to recover a forgotten password.
+
+On the password page: type like a text message (`1` = symbols, `0` = space and 0), Left deletes, `*` switches upper/lower case, OK is done.
+
 ## Switching back to your old launcher
 
 Settings > Apps > Default apps > Home app, and pick your old launcher (on the TT990 it's **Launcher3**).

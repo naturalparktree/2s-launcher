@@ -10,7 +10,7 @@ A home-screen launcher for keypad flip phones, in the style of 2000s phones. Mad
 - Keys 1-9 open an app. Holding 1-9 calls a speed-dial contact.
 - Type to find, like texting (5 = J, 5 5 = K).
 - Key sounds: Keypad (dial tones), Beep, Chiptune, Bubble, Click.
-- Backup and restore of all settings to a file.
+- Backup and restore of all settings to a file, optionally protected with a password.
 - No internet permission, no ads, no tracking. Fonts are bundled.
 
 It runs on other Android 14+ phones too, scaled to fit. Some phones send different key codes, so a few keys may not work as described.
@@ -53,7 +53,7 @@ Up/Down pick a row, Left/Right change it (with a live preview), OK saves, soft k
 | Ringtone | Opens the phone's ringtone list |
 | Keys | Which app is on keys 1-9 and the 3 shortcut keys |
 | Speed dial | Which contact holding 1-9 calls |
-| Backup | Save to `Download/2s-launcher-backup.json`, or Restore from it |
+| Backup | Save to `Download/2s-launcher-backup.json` (optional password), or Restore from it |
 
 Default keys: 1 Contacts, 2 WhatsApp, 3 Music, 4 Torch, 5 Camera, 6 Maps, 7 Clock, 8 Calendar, 9 Settings. Shortcut keys: Phone, WhatsApp, Camera. A key shows as empty if its app isn't installed.
 

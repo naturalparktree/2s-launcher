@@ -75,7 +75,7 @@ Decided with the user (overrides the mockup labels):
 
 **Key tones:** pref `settings/key_tones` = index into `KeySounds.NAMES` (Off, Keypad, Beep, Chiptune, Bubble, Click). `data/KeySounds.kt` synthesises every key sound (18 keys per set) into cache WAVs and plays them with SoundPool (sonification usage = system volume). Keypad = DTMF incl. A-D on the D-pad. Skipped unless ringer is Normal. Settings row 3; changing it plays the OK sound.
 
-**Backup:** Settings > Backup. Save = MediaStore `Download/2s-launcher-backup.json` (prefs `settings`, `slots`, `speeddial` as typed JSON). Restore = ACTION_OPEN_DOCUMENT.
+**Backup:** Settings > Backup. Save = MediaStore `Download/2s-launcher-backup.json` (prefs `settings`, `slots`, `speeddial` as typed JSON). Restore = ACTION_OPEN_DOCUMENT. Save opens a password page (Page.PASS: password + repeat, multi-tap with 1 = symbols, Left deletes, `*` case); empty = plain file. With a password, `data/BackupCrypto.kt` writes `{app, version, enc, iter, salt, iv, data}` (PBKDF2-SHA256 200k iterations, about 4 s on the TT990, + AES-256-GCM), on a background thread. Restore of an encrypted file asks once; wrong password fails the GCM check. On that page keys are never logged and typing keys all play the OK tone.
 
 **Notification centre (optional, pref `settings/notif_centre`, default on):** when there are notifications, idle shows a compact clock band + list. Down/Up select, OK opens, 0 dismisses.
 
