@@ -30,7 +30,6 @@ They have the same layout and navigation, so build **one carousel layout with a 
 
 ## Reference files (`design/`)
 Each `.dc.html` file shows the idle screen and the menu screen side by side. They're HTML with inline styles: read the colours, sizes and layout from them. They need a canvas runtime to render, so use the PNG exports in `design/png/` for how they should look.
-Live canvas: https://claude.ai/artifact/2iaNX2E1aBVUs2Wtjn5z3i
 
 | File | Design | Layout |
 |---|---|---|

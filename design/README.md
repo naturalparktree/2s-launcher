@@ -1,7 +1,5 @@
 # TT990 Flip Launcher Concepts
 
-Live canvas: https://claude.ai/artifact/2iaNX2E1aBVUs2Wtjn5z3i
-
 Each `.dc.html` file is one artboard (idle + menu screen) from the canvas.
 They need the canvas runtime (`support.js`) to render; open the live canvas to view them.
 
