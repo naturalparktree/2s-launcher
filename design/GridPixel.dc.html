@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Candy Grid launcher, pixel</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Silkscreen&display=swap">
+<style>
+body{margin:0}
+a{color:#B8B8C4}a:hover{color:#fff}
+</style>
+</helmet>
+<div style="width:840px;height:680px;box-sizing:border-box;padding:40px;background:#16161A;color:#fff;font-family:'Pixelify Sans',monospace;display:flex;flex-direction:column;gap:24px">
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <h1 style="margin:0;font-size:28px;font-weight:700">1b · Candy Grid · Pixel</h1>
+    <p style="margin:0;font-size:16px;color:#B8B8C4">Sidekick lavender, hard pixel shadows, 12-px icons. Keys 1–9 jump straight to an app.</p>
+  </div>
+  <div style="display:flex;gap:40px">
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div style="width:360px;height:480px;border:2px solid #1A1446;box-sizing:border-box;overflow:hidden;background-color:#CFCBF7;background-image:radial-gradient(#B4ACEE 1px,transparent 1px);background-size:8px 8px;color:#1A1446;display:flex;flex-direction:column">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 10px;background:#1A1446;color:#fff;font-family:Silkscreen,monospace;font-size:12px">
+          <span>TT990</span>
+          <span style="display:flex;align-items:flex-end;gap:6px"><span style="display:flex;align-items:flex-end;gap:2px;height:10px"><span style="width:2px;height:4px;background:#fff"></span><span style="width:2px;height:6px;background:#fff"></span><span style="width:2px;height:8px;background:#fff"></span><span style="width:2px;height:10px;background:#7E76C4"></span></span><span style="width:18px;height:10px;box-sizing:border-box;border:2px solid #fff;padding:1px;display:flex;gap:1px"><span style="flex-grow:1;background:#B8F0D2"></span><span style="flex-grow:1;background:#B8F0D2"></span><span style="flex-grow:1;background:#1A1446"></span></span></span>
+        </div>
+        <div style="flex-grow:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:18px">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 26px;background:#fff;border:2px solid #1A1446;box-shadow:4px 4px 0 #1A1446">
+            <span style="font-size:76px;font-weight:700;line-height:1">16:06</span>
+            <span style="font-family:Silkscreen,monospace;font-size:14px">WED 25 NOV</span>
+          </div>
+          <span style="display:flex;align-items:center;gap:8px;padding:6px 12px;background:#FFB8D2;border:2px solid #1A1446;box-shadow:3px 3px 0 #1A1446;font-size:16px;font-weight:700"><svg width="18" height="18" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path fill="#1A1446" d="M1 3h10v1h-10z M1 9h10v1h-10z M1 3h1v7h-1z M10 3h1v7h-1z M2 4h1v1h-1z M3 5h1v1h-1z M4 6h1v1h-1z M5 7h2v1h-2z M7 6h1v1h-1z M8 5h1v1h-1z M9 4h1v1h-1z"></path></svg>2 new texts</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 12px;background:#1A1446;color:#fff;font-family:Silkscreen,monospace;font-size:13px">
+          <span>Menu</span><span style="padding:2px 10px;background:#DCC6FF;color:#1A1446;border:2px solid #fff">OK</span><span>Contacts</span>
+        </div>
+      </div>
+      <span style="font-size:15px;color:#B8B8C4">Idle · clock card with a notification chip</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div style="width:360px;height:480px;border:2px solid #1A1446;box-sizing:border-box;overflow:hidden;background:#CFCBF7;color:#1A1446;display:flex;flex-direction:column">
+        <div style="display:flex;justify-content:center;padding:8px 0;background:#1A1446">
+          <span style="padding:2px 18px;border-radius:999px;background:#fff;font-size:20px;font-weight:700">Messages</span>
+        </div>
+        <div style="flex-grow:1;display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:16px;padding:20px 28px;align-content:center">
+          <sc-for list="{{items}}" as="i" hint-placeholder-count="9">
+            <div style="{{i.tile}}">
+              <svg width="44" height="44" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path fill="#1A1446" d="{{i.d}}"></path><path fill="#fff" d="{{i.l}}"></path><path fill="#1A1446" d="{{i.k}}"></path></svg>
+              <span style="position:absolute;top:2px;left:5px;font-family:Silkscreen,monospace;font-size:11px">{{i.num}}</span>
+            </div>
+          </sc-for>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 12px;background:#1A1446;color:#fff;font-family:Silkscreen,monospace;font-size:13px">
+          <span>Back</span><span style="padding:2px 10px;background:#FFCDAE;color:#1A1446;border:2px solid #fff">Open</span><span>Options</span>
+        </div>
+      </div>
+      <span style="font-size:15px;color:#B8B8C4">Menu · focused tile pops up off its shadow</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":840,"height":680}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const apps = [
+      ['#FFB8D2','M3 1h6v10h-6z','M4 2h4v3h-4z M4 6h1v1h-1z M7 6h1v1h-1z M4 8h1v1h-1z M7 8h1v1h-1z',''],
+      ['#FFCDAE','M1 3h10v1h-10z M1 9h10v1h-10z M1 3h1v7h-1z M10 3h1v7h-1z M2 4h1v1h-1z M3 5h1v1h-1z M4 6h1v1h-1z M5 7h2v1h-2z M7 6h1v1h-1z M8 5h1v1h-1z M9 4h1v1h-1z','',''],
+      ['#FFE7A0','M4 1h4v1h1v3h-1v1h-4v-1h-1v-3h1z M2 7h8v1h1v3h-10v-3h1z','M5 3h1v1h-1z M7 3h1v1h-1z',''],
+      ['#B8DCFF','M4 2h4v1h3v8h-10v-8h3z','M5 4h2v1h1v2h-1v1h-2v-1h-1v-2h1z','M5 5h2v2h-2z'],
+      ['#DCC6FF','M5 1h6v2h-5v6h-1z M10 3h1v5h-1z M2 8h4v3h-4z M7 7h4v3h-4z','',''],
+      ['#B8F0D2','M4 1h4v1h1v1h1v4h-1v1h-1v1h-1v2h-2v-2h-1v-1h-1v-1h-1v-4h1v-1h1z','M5 3h2v2h-2z',''],
+      ['#AEEDEF','M4 1h4v1h2v2h1v4h-1v2h-2v1h-4v-1h-2v-2h-1v-4h1v-2h2z','M4 3h4v1h1v4h-1v1h-4v-1h-1v-4h1z','M6 4h1v3h-1z M7 6h1v1h-1z'],
+      ['#C9C3F5','M1 2h10v9h-10z','M2 5h8v5h-8z','M3 1h1v2h-1z M8 1h1v2h-1z M3 6h1v1h-1z M5 6h1v1h-1z M7 6h1v1h-1z M3 8h1v1h-1z M5 8h1v1h-1z'],
+      ['#E4E4EE','M1 2h10v1h-10z M1 6h10v1h-10z M1 10h10v1h-10z M3 1h2v3h-2z M7 5h2v3h-2z M4 9h2v3h-2z','','']
+    ];
+    const items = apps.map((a, i) => {
+      const f = i === 1;
+      return { num: i + 1, d: a[1], l: a[2], k: a[3],
+        tile: 'position:relative;aspect-ratio:1;display:flex;align-items:center;justify-content:center;background:' + a[0] + ';border:2px solid #1A1446;' + (f ? 'outline:3px solid #fff;outline-offset:-5px;box-shadow:6px 6px 0 #1A1446;transform:translate(-3px,-3px)' : 'box-shadow:3px 3px 0 #1A1446') };
+    });
+    return { items };
+  }
+}
+</script>
+</body>
+</html>

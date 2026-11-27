@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sidekick Carousel launcher, Y2K desktop</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@700&family=Pixelify+Sans:wght@700&display=swap">
+<style>
+body{margin:0}
+a{color:#B8B8C4}a:hover{color:#fff}
+</style>
+</helmet>
+<div style="width:840px;height:680px;box-sizing:border-box;padding:40px;background:#16161A;color:#fff;font-family:Tahoma,Verdana,sans-serif;display:flex;flex-direction:column;gap:24px">
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <h1 style="margin:0;font-size:26px;font-weight:700">2d · Sidekick Carousel · Y2K Desktop</h1>
+    <p style="margin:0;font-size:14px;color:#B8B8C4">Win98 windows on a pink plaid desktop, starfield panes, glitter text, glossy hearts.</p>
+  </div>
+  <div style="display:flex;gap:40px">
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div style="width:360px;height:480px;box-sizing:border-box;position:relative;overflow:hidden;padding:8px;background:repeating-linear-gradient(90deg,#B98AE6 0 2px,#F4A6E8 2px 5px,#8FB6F0 5px 6px),#F4A6E8">
+        <div style="position:relative;width:100%;height:100%;background:#EE9CF0;border:2px solid #fff;box-sizing:border-box;display:flex;flex-direction:column">
+          <div style="flex-grow:1;position:relative">
+            <sc-for list="{{desk}}" as="p" hint-placeholder-count="4">
+              <span style="{{p.pos}}"><svg width="32" height="32" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path fill="{{p.c}}" d="{{p.d}}"></path><path fill="#fff" d="{{p.l}}"></path><path fill="{{p.c}}" d="{{p.k}}"></path></svg>{{p.name}}</span>
+            </sc-for>
+            <div style="position:absolute;left:84px;top:18px;width:244px;box-sizing:border-box;background:#C0C0C0;border:2px solid;border-color:#fff #404040 #404040 #fff;padding:2px">
+              <div style="display:flex;justify-content:space-between;align-items:center;padding:2px 4px;background:linear-gradient(90deg,#F06BA8,#FFB3D9);color:#fff;font-size:12px;font-weight:700">
+                <span>Welcome</span><span style="width:14px;height:12px;background:#C0C0C0;color:#000;border:1px solid;border-color:#fff #404040 #404040 #fff;display:flex;align-items:center;justify-content:center;font-size:10px">x</span>
+              </div>
+              <div style="margin-top:3px;border:2px solid;border-color:#404040 #fff #fff #404040;background-color:#120838;background-image:radial-gradient(#fff 1px,transparent 1.5px),radial-gradient(#FFB3E6 1px,transparent 1.5px);background-size:37px 41px,53px 47px;background-position:0 0,19px 23px;display:flex;flex-direction:column;align-items:center;padding:0 0 12px;position:relative">
+                <div style="align-self:stretch;margin:5px;padding:2px 6px;background:#FF00A8;border:2px solid #FFE600;color:#FFE600;font-family:'Comic Neue',sans-serif;font-size:13px;text-align:right">★ ☆ WeLcOmE bAcK ☆</div>
+                <span style="font-family:'Comic Neue',sans-serif;font-size:62px;line-height:1.05;color:#CFE8FF;text-shadow:0 0 3px #fff,0 0 10px #FF7AD9,0 0 18px #B04BFF">4:06</span>
+                <span style="font-family:'Comic Neue',sans-serif;font-size:14px;color:#FFB3E6">~*~ Wed 25 Nov ~*~</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" style="position:absolute;left:30px;top:40px"><path fill="#fff" d="M12 0 14 10 24 12 14 14 12 24 10 14 0 12 10 10z"></path></svg>
+                <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true" style="position:absolute;right:28px;top:84px"><path fill="#FFB3E6" d="M12 0 14 10 24 12 14 14 12 24 10 14 0 12 10 10z"></path></svg>
+              </div>
+            </div>
+            <div style="position:absolute;right:10px;bottom:12px;max-width:180px;padding:6px 10px;background:#FFFFE1;color:#000;border:1px solid #000;border-radius:6px;font-size:12px;box-shadow:2px 2px 0 rgba(0,0,0,.25)"><b>2 new texts</b><br>Press Jump to read them.</div>
+            <svg width="70" height="64" viewBox="0 0 24 22" aria-hidden="true" style="position:absolute;left:-18px;bottom:60px"><defs><radialGradient id="hA" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#fff"></stop><stop offset=".3" stop-color="#FF9ACB"></stop><stop offset="1" stop-color="#D6307A"></stop></radialGradient></defs><path fill="url(#hA)" d="M12 21S2 14.5 2 7.5A5 5 0 0 1 12 5a5 5 0 0 1 10 2.5C22 14.5 12 21 12 21z"></path></svg>
+            <svg width="44" height="40" viewBox="0 0 24 22" aria-hidden="true" style="position:absolute;right:8px;top:236px"><path fill="url(#hA)" d="M12 21S2 14.5 2 7.5A5 5 0 0 1 12 5a5 5 0 0 1 10 2.5C22 14.5 12 21 12 21z"></path></svg>
+          </div>
+          <div style="display:flex;gap:4px;align-items:center;padding:3px;background:#C0C0C0;border-top:2px solid #fff">
+            <span style="display:flex;align-items:center;gap:4px;padding:3px 8px;font-size:13px;font-weight:700;color:#000;border:2px solid;border-color:#fff #404040 #404040 #fff"><svg width="14" height="13" viewBox="0 0 24 22" aria-hidden="true"><path fill="#E0359E" d="M12 21S2 14.5 2 7.5A5 5 0 0 1 12 5a5 5 0 0 1 10 2.5C22 14.5 12 21 12 21z"></path></svg>Menu</span>
+            <span style="flex-grow:1;text-align:center;padding:3px 8px;font-size:13px;color:#000;border:2px solid;border-color:#fff #404040 #404040 #fff">Jump</span>
+            <span style="padding:3px 8px;font-size:13px;color:#000;border:2px solid;border-color:#fff #404040 #404040 #fff">Contacts</span>
+          </div>
+        </div>
+      </div>
+      <span style="font-size:13px;color:#B8B8C4">Idle · desktop icons, Welcome window, taskbar soft keys</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div style="width:360px;height:480px;box-sizing:border-box;background:#C0C0C0;border:2px solid;border-color:#fff #404040 #404040 #fff;padding:2px;display:flex;flex-direction:column">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:3px 4px;background:linear-gradient(90deg,#F06BA8,#FFB3D9);color:#fff;font-size:13px;font-weight:700">
+          <span>Phone ~ Jump</span>
+          <span style="display:flex;gap:2px"><span style="width:14px;height:12px;background:#C0C0C0;border:1px solid;border-color:#fff #404040 #404040 #fff"></span><span style="width:14px;height:12px;background:#C0C0C0;color:#000;border:1px solid;border-color:#fff #404040 #404040 #fff;display:flex;align-items:center;justify-content:center;font-size:10px">x</span></span>
+        </div>
+        <div style="flex-grow:1;margin-top:3px;border:2px solid;border-color:#404040 #fff #fff #404040;position:relative;overflow:hidden;background-color:#120838;background-image:radial-gradient(#fff 1px,transparent 1.5px),radial-gradient(#FFB3E6 1px,transparent 1.5px);background-size:37px 41px,53px 47px;background-position:0 0,19px 23px">
+          <div style="position:absolute;left:5px;right:5px;top:5px;padding:2px 6px;background:#FF00A8;border:2px solid #FFE600;color:#FFE600;font-family:'Comic Neue',sans-serif;font-size:13px;text-align:right">★ ☆ Start dialing! ☆ ★</div>
+          <span style="position:absolute;left:132px;top:38px;font-family:'Comic Neue',sans-serif;font-size:28px;color:#CFE8FF;text-shadow:0 0 3px #fff,0 0 10px #FF7AD9,0 0 18px #B04BFF">~*~ Phone ~*~</span>
+          <sc-for list="{{ring}}" as="r" hint-placeholder-count="7">
+            <span style="{{r.pos}}"><svg width="{{r.icon}}" height="{{r.icon}}" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true" style="position:relative"><path fill="#fff" d="{{r.d}}"></path><path fill="#3A0A4A" d="{{r.l}}"></path><path fill="#fff" d="{{r.k}}"></path></svg><span aria-hidden="true" style="{{r.shine}}"></span></span>
+          </sc-for>
+          <div style="position:absolute;left:136px;top:86px;width:184px;height:200px;box-sizing:border-box;border:2px dashed #FF7AD9;background:rgba(74,16,110,.65);display:flex;align-items:center;justify-content:center">
+            <svg width="150" height="138" viewBox="0 0 24 22" aria-hidden="true" style="position:absolute"><defs><radialGradient id="hB" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#fff"></stop><stop offset=".3" stop-color="#FF9ACB"></stop><stop offset="1" stop-color="#D6307A"></stop></radialGradient></defs><path fill="url(#hB)" d="M12 21S2 14.5 2 7.5A5 5 0 0 1 12 5a5 5 0 0 1 10 2.5C22 14.5 12 21 12 21z"></path></svg>
+            <svg width="66" height="66" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true" style="position:relative;margin-top:8px"><path fill="#fff" d="M3 1h6v10h-6z"></path><path fill="#D6307A" d="M4 2h4v3h-4z M4 6h1v1h-1z M7 6h1v1h-1z M4 8h1v1h-1z M7 8h1v1h-1z"></path></svg>
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" style="position:absolute;right:12px;top:12px"><path fill="#fff" d="M12 0 14 10 24 12 14 14 12 24 10 14 0 12 10 10z"></path></svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" style="position:absolute;left:14px;bottom:18px"><path fill="#FFB3E6" d="M12 0 14 10 24 12 14 14 12 24 10 14 0 12 10 10z"></path></svg>
+          </div>
+          <span style="position:absolute;left:136px;width:184px;bottom:14px;text-align:center;font-family:'Comic Neue',sans-serif;font-size:14px;color:#FFB3E6">~*~ 4 of 9 ~*~</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;gap:6px;padding:6px 2px 2px">
+          <span style="flex-grow:1;text-align:center;padding:5px 0;font-size:13px;color:#000;border:2px solid;border-color:#fff #404040 #404040 #fff">Back</span>
+          <span style="flex-grow:1;text-align:center;padding:4px 0;font-size:13px;color:#000;border:3px solid;border-color:#000;outline:1px dotted #000;outline-offset:-5px">Open</span>
+          <span style="flex-grow:1;text-align:center;padding:5px 0;font-size:13px;color:#000;border:2px solid;border-color:#fff #404040 #404040 #fff">Recent</span>
+        </div>
+      </div>
+      <span style="font-size:13px;color:#B8B8C4">Menu · candy-orb jump ring in a starfield window</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":840,"height":680}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const I = {
+      phone: ['M3 1h6v10h-6z','M4 2h4v3h-4z M4 6h1v1h-1z M7 6h1v1h-1z M4 8h1v1h-1z M7 8h1v1h-1z',''],
+      text: ['M1 3h10v1h-10z M1 9h10v1h-10z M1 3h1v7h-1z M10 3h1v7h-1z M2 4h1v1h-1z M3 5h1v1h-1z M4 6h1v1h-1z M5 7h2v1h-2z M7 6h1v1h-1z M8 5h1v1h-1z M9 4h1v1h-1z','',''],
+      contacts: ['M4 1h4v1h1v3h-1v1h-4v-1h-1v-3h1z M2 7h8v1h1v3h-10v-3h1z','M5 3h1v1h-1z M7 3h1v1h-1z',''],
+      camera: ['M4 2h4v1h3v8h-10v-8h3z','M5 4h2v1h1v2h-1v1h-2v-1h-1v-2h1z','M5 5h2v2h-2z'],
+      music: ['M5 1h6v2h-5v6h-1z M10 3h1v5h-1z M2 8h4v3h-4z M7 7h4v3h-4z','',''],
+      map: ['M4 1h4v1h1v1h1v4h-1v1h-1v1h-1v2h-2v-2h-1v-1h-1v-1h-1v-4h1v-1h1z','M5 3h2v2h-2z',''],
+      alarm: ['M4 1h4v1h2v2h1v4h-1v2h-2v1h-4v-1h-2v-2h-1v-4h1v-2h2z','M4 3h4v1h1v4h-1v1h-4v-1h-1v-4h1z','M6 4h1v3h-1z M7 6h1v1h-1z']
+    };
+    const desk = [['phone','Call','#B0186A'],['text','Texts','#5A1FA0'],['music','Music','#1E7F86'],['map','Maps','#B0186A']].map((p, i) => ({
+      name: p[1], c: p[2], d: I[p[0]][0], l: I[p[0]][1], k: I[p[0]][2],
+      pos: 'position:absolute;left:10px;top:' + (16 + i * 66) + 'px;width:62px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:#fff;text-shadow:1px 1px 0 #6A1A6A' }));
+    const C = [['#FFD0F0','#FF5FB8','#9A0F5C'],['#C8FFFF','#2BB0B8','#0E5A60'],['#E8D0FF','#8A3FD1','#3E1470'],['#FFC2E4','#E0359E','#7A0A4C'],['#D8F2FF','#5FB8F0','#1E5A8A'],['#FFF4B8','#F2C230','#8A6400'],['#FFD8F4','#FF8AD1','#A0306E']];
+    const order = ['alarm','map','text','phone','contacts','camera','music'];
+    const ring = order.map((o, i) => {
+      const a = (i - 3) * 22 * Math.PI / 180; const f = i === 3; const c = C[i];
+      const s = f ? 70 : 44; const x = -50 + 140 * Math.cos(a); const y = 190 + 140 * Math.sin(a);
+      return { d: I[o][0], l: I[o][1], k: I[o][2], icon: f ? 34 : 22,
+        shine: 'position:absolute;top:3px;left:18%;width:64%;height:42%;border-radius:50%;background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,0))',
+        pos: 'position:absolute;left:' + Math.round(x - s / 2) + 'px;top:' + Math.round(y - s / 2) + 'px;width:' + s + 'px;height:' + s + 'px;box-sizing:border-box;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 115%,' + c[0] + ',' + c[1] + ' 58%,' + c[2] + ');' + (f ? 'box-shadow:0 0 0 3px #fff,0 0 0 5px #FF00A8,0 0 16px #FF7AD9' : 'box-shadow:0 0 0 2px rgba(255,255,255,.6)') };
+    });
+    return { desk, ring };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+.gradle/
+.kotlin/
+build/
+app/build/
+local.properties
+
+# Release signing: never commit these
+keystore.properties
+*.jks
+*.keystore
+
+# Local design bundle
+tt990-launcher-concepts.zip
+TODO.md

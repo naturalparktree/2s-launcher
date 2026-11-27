@@ -1,0 +1,97 @@
+# 2s launcher
+
+A home-screen launcher for keypad flip phones, in the style of 2000s phones. Made for the **TTfone TT990** (Android 14, 320x480 screen, no touch needed). Everything works from the keys.
+
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/01_pixel_idle.png" width="160"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/11_gloss_notifications.png" width="160"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/04_lcd_menu.png" width="160"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/08_y2k_menu.png" width="160">
+
+- Four themes, each with its own palettes: **Pixel**, **Vintage LCD**, **Gloss** and **Y2K Desktop**.
+- Idle screen with a clock, date, signal and battery bars, unread texts and an optional notification list.
+- An app ring: every installed app A-Z, or only the apps on your keys.
+- Keys 1-9 open an app. Holding 1-9 calls a speed-dial contact.
+- Type to find, like texting (5 = J, 5 5 = K).
+- Key sounds: Keypad (dial tones), Beep, Chiptune, Bubble, Click.
+- Backup and restore of all settings to a file.
+- No internet permission, no ads, no tracking. Fonts are bundled.
+
+It runs on other Android 14+ phones too, scaled to fit. Some phones send different key codes, so a few keys may not work as described.
+
+## Install
+
+1. Download the APK from [Releases](https://github.com/naturalparktree/2s-launcher/releases) and open it on the phone.
+2. Press Home, pick **2s launcher**, choose **Always**.
+   Or: Settings > Apps > Default apps > Home app > 2s launcher.
+
+Your old launcher stays installed. To switch back: Settings > Apps > Default apps > Home app, and pick it (on the TT990 it's **Launcher3**).
+
+Full step-by-step guide, including the optional extras, updating and troubleshooting: **[INSTALL.md](INSTALL.md)**.
+
+## Keys
+
+**Home screen**
+- Left soft key or OK: all apps. Right soft key: the Keys ring (apps on keys 1-9 and the shortcut keys).
+- 1-9: open the app on that key. Hold 1-9: call its speed-dial contact.
+- `0`: Ring / Vibrate / Silent.
+- `*`: next palette. `#`: settings.
+- With notifications showing: Up/Down select, OK opens, `0` dismisses.
+
+**App ring**
+- Up/Down turn the ring, Left/Right jump to the previous/next letter, OK opens.
+- Left soft key: back. Right soft key: switch between All and Keys.
+- In the All ring, type a name like a text message (5 = J, 5 5 = K, 0 = space).
+
+Call and End keys are never touched, so calls always work normally.
+
+## Settings (`#`)
+
+Up/Down pick a row, Left/Right change it (with a live preview), OK saves, soft key cancels.
+
+| Row | What it does |
+|---|---|
+| Theme, Palette | Look of the launcher |
+| Notifications | Show notifications on the home screen |
+| Key tones | Sound on each key press (quiet in Vibrate/Silent) |
+| Ringtone | Opens the phone's ringtone list |
+| Keys | Which app is on keys 1-9 and the 3 shortcut keys |
+| Speed dial | Which contact holding 1-9 calls |
+| Backup | Save to `Download/2s-launcher-backup.json`, or Restore from it |
+
+Default keys: 1 Contacts, 2 WhatsApp, 3 Music, 4 Torch, 5 Camera, 6 Maps, 7 Clock, 8 Calendar, 9 Settings. Shortcut keys: Phone, WhatsApp, Camera. A key shows as empty if its app isn't installed.
+
+## Permissions
+
+Asked for when needed:
+- **SMS** (read): the unread-texts count.
+- **Contacts** and **Phone**: speed dial. Without Phone, speed dial opens the dialer instead of calling.
+
+Optional extras need a computer with [adb](https://developer.android.com/tools/adb), once:
+
+```
+adb shell cmd notification allow_listener io.github.naturalparktree.twos/com.tt990.launcher.data.NotifService
+adb shell cmd notification allow_dnd io.github.naturalparktree.twos
+adb shell appops set io.github.naturalparktree.twos WRITE_SETTINGS allow
+adb shell pm grant io.github.naturalparktree.twos android.permission.WRITE_SECURE_SETTINGS
+```
+
+| Line | Enables |
+|---|---|
+| 1 | Notifications on the home screen (or allow it in Settings > Notifications > Device & app notifications) |
+| 2 | Silent mode on `0` |
+| 3 | Changing the ringtone |
+| 4 | Changing the TT990 hardware shortcut keys from Settings > Keys |
+
+## Build from source
+
+Needs Android Studio (or a JDK 17+ and the Android SDK).
+
+```
+./gradlew assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+The debug build installs as a separate app (`io.github.naturalparktree.twos.debug`). For a signed release build, see [RELEASE.md](RELEASE.md).
+
+## License
+
+GPL-3.0, see [LICENSE](LICENSE). Copyright 2026 naturalparktree.
+
+Fonts (SIL Open Font License, files in `app/src/main/assets/licenses`): Pixelify Sans, Silkscreen, Sniglet, Comic Neue.

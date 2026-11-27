@@ -1,0 +1,89 @@
+# Installing 2s launcher
+
+Made for the TTfone TT990 (Android 14). It works on other Android 14+ phones, but some keys may behave differently.
+
+Your current launcher stays installed, so you can switch back at any time (see the end of this guide).
+
+## 1. Get the APK
+
+Download `2s-launcher-<version>.apk` from the [Releases page](https://github.com/naturalparktree/2s-launcher/releases).
+
+- **On the phone:** open the Releases page in the browser and download the APK.
+- **From a computer:** download it there, then copy it to the phone's `Download` folder over USB.
+  If you have adb set up (see step 5), `adb install 2s-launcher-<version>.apk` does steps 1 and 2 in one go.
+
+## 2. Install it
+
+1. Open the APK from the browser's downloads or the Files app.
+2. Android will say that apps from this source aren't allowed. Choose **Settings**, turn on **Allow from this source**, then go back.
+3. Choose **Install**.
+
+## 3. Make it your home screen
+
+Press the **Home** key, pick **2s launcher** and choose **Always**.
+
+If you aren't asked: Settings > Apps > Default apps > Home app > **2s launcher**.
+
+## 4. Allow what it asks for
+
+- **SMS:** shows the number of unread texts on the home screen.
+- **Contacts and Phone:** asked for the first time you set up speed dial (Settings `#` > Speed dial). Without Phone, speed dial opens the dialer instead of calling straight away.
+
+Everything else works without these.
+
+## 5. Optional extras
+
+### Notifications on the home screen (no computer needed)
+
+1. Settings > Notifications > **Device & app notifications** > 2s launcher, and turn it on.
+2. If the switch is greyed out or says **Restricted setting**: Android blocks this for apps installed from an APK. Go to Settings > Apps > 2s launcher, open the **⋮** menu (top right), choose **Allow restricted settings**, then try step 1 again.
+
+### Silent mode, ringtone and TT990 shortcut keys (computer needed, once)
+
+These need permissions that can only be given from a computer with adb.
+
+1. On the phone, turn on developer options: Settings > About phone, then press **Build number** 7 times.
+2. Settings > System > Developer options > turn on **USB debugging**.
+3. On the computer, install the [Android platform tools](https://developer.android.com/tools/releases/platform-tools) (this includes adb).
+4. Connect the phone with USB and allow the computer when the phone asks.
+5. Run the lines you want:
+
+```
+adb shell cmd notification allow_dnd io.github.naturalparktree.twos
+adb shell appops set io.github.naturalparktree.twos WRITE_SETTINGS allow
+adb shell pm grant io.github.naturalparktree.twos android.permission.WRITE_SECURE_SETTINGS
+adb shell cmd notification allow_listener io.github.naturalparktree.twos/com.tt990.launcher.data.NotifService
+```
+
+| Line | What it enables |
+|---|---|
+| 1 | `0` on the home screen cycles Ring / Vibrate / **Silent** (without it: Ring / Vibrate only) |
+| 2 | Settings > Ringtone can change the ringtone |
+| 3 | Settings > Keys can change the TT990's three hardware shortcut keys |
+| 4 | Notifications on the home screen (the same as the "no computer" steps above) |
+
+You can turn USB debugging off again afterwards. The permissions stay.
+
+## Updating
+
+Download the new APK and install it over the old one, the same way as in steps 1 and 2. Your settings are kept.
+
+To get updates automatically, add `https://github.com/naturalparktree/2s-launcher` to [Obtainium](https://github.com/ImranR98/Obtainium).
+
+## Moving to another phone, or reinstalling
+
+Settings (`#`) > Backup > **Save** writes `Download/2s-launcher-backup.json`: theme, palettes, keys and speed dial. Copy that file over, install, then Settings > Backup > **Restore** and pick it.
+
+## Switching back to your old launcher
+
+Settings > Apps > Default apps > Home app, and pick your old launcher (on the TT990 it's **Launcher3**).
+
+To remove 2s launcher completely, uninstall it after switching back: Settings > Apps > 2s launcher > Uninstall.
+
+## Something doesn't work
+
+- **Notifications stopped showing:** turn Notification access for 2s launcher off and on again (step 5).
+- **A key shows as empty:** its app isn't installed. Pick another one in Settings (`#`) > Keys.
+- **Speed dial finds no contacts:** contacts must be in the phone's shared contacts, not only in an app's private storage.
+
+Problems and ideas: [open an issue](https://github.com/naturalparktree/2s-launcher/issues).

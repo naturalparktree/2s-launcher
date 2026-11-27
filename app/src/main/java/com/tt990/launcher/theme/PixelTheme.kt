@@ -1,0 +1,243 @@
+package com.tt990.launcher.theme
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.Typeface
+import com.tt990.launcher.data.AppEntry
+import com.tt990.launcher.data.Role
+import kotlin.math.abs
+
+/** 2b Sidekick Carousel, Pixel. */
+class PixelTheme(fonts: Fonts) : PixelKit(fonts) {
+
+    /** Current colour variation. */
+    var pal: PixelPalette = PixelPalette.ALL[0]
+
+    fun colorFor(app: AppEntry): Int = when (app.role) {
+        Role.PHONE -> pal.apps[0]
+        Role.TEXT -> pal.apps[1]
+        Role.CONTACTS -> pal.apps[2]
+        Role.CAMERA -> pal.apps[3]
+        Role.MUSIC -> pal.apps[4]
+        Role.MAPS -> pal.apps[5]
+        Role.ALARM -> pal.apps[6]
+        Role.CALENDAR -> pal.apps[2]
+        Role.SETTINGS -> pal.apps[3]
+        Role.TORCH -> pal.apps[2]
+        Role.LAUNCHER -> pal.apps[4]
+        null -> pal.apps[abs(app.component.packageName.hashCode()) % pal.apps.size]
+    }
+
+    // ---- primitives ----------------------------------------------------------------------
+
+    /** White (or [color]) rounded panel with a 2px ink border and a hard shadow. */
+    private fun panel(c: Canvas, r: RectF, radius: Float, shadow: Float, color: Int = pal.panel) {
+        fill.color = pal.shadow
+        if (shadow > 0) c.drawRoundRect(r.left + shadow, r.top + shadow, r.right + shadow, r.bottom + shadow, radius, radius, fill)
+        fill.color = pal.ink; c.drawRoundRect(r, radius, radius, fill)
+        fill.color = color
+        c.drawRoundRect(r.left + 2, r.top + 2, r.right - 2, r.bottom - 2, radius - 2, radius - 2, fill)
+    }
+
+    private fun drawIcon(c: Canvas, icon: PixelIcon, x: Float, y: Float, scale: Int, light: Int = Color.WHITE, dark: Int = pal.ink) =
+        pixelIcon(c, icon, x, y, scale, dark, light)
+
+    // ---- CarouselTheme -------------------------------------------------------------------
+
+    override fun drawBackground(c: Canvas, r: RectF) { c.drawColor(pal.bg) }
+
+    override fun drawStatusStrip(c: Canvas, r: RectF, carrier: String, dateTime: String, icons: List<PixelIcon>) {
+        fill.color = pal.strip; c.drawRect(r.left, r.top, r.right, r.bottom - 2, fill)
+        fill.color = pal.shadow; c.drawRect(r.left, r.bottom - 2, r.right, r.bottom, fill)
+        val cy = r.top + (r.height() - 2) / 2f
+
+        // Logo badge: pixel spider.
+        drawIcon(c, PixelIcons.spider, r.left + 10, Math.round(cy - 7).toFloat(), 2, dark = pal.onBg)
+        icons.forEachIndexed { i, g -> drawIcon(c, g, r.left + 34 + i * 18, Math.round(cy - 7).toFloat(), 2, light = pal.strip, dark = pal.onBg) }
+
+        val t = font(fonts.pixelifyBold, 14f, pal.onBg).apply { textAlign = Paint.Align.RIGHT }
+        c.drawText(dateTime, r.right - 10, capBaseline(t, cy), t)
+    }
+
+    override fun drawSoftKeys(c: Canvas, r: RectF, left: String, center: String, right: String) {
+        fill.color = pal.softBar; c.drawRect(r, fill)
+        val cy = r.centerY()
+        val p = font(fonts.silkscreen, 13f, pal.softText)
+        val base = capBaseline(p, cy)
+        c.drawText(left, r.left + 12, base, p)
+        p.textAlign = Paint.Align.RIGHT
+        c.drawText(right, r.right - 12, base, p)
+
+        if (center.isNotEmpty()) {
+            p.textAlign = Paint.Align.CENTER
+            val w = Math.round(p.measureText(center) + 24).toFloat()
+            val pill = RectF(Math.round(r.centerX() - w / 2).toFloat(), cy - 12, 0f, cy + 12)
+            pill.right = pill.left + w
+            crisp.color = pal.softText; c.drawRect(pill, crisp)
+            crisp.color = pal.accent; c.drawRect(pill.left + 2, pill.top + 2, pill.right - 2, pill.bottom - 2, crisp)
+            p.color = pal.ink
+            c.drawText(center, pill.centerX(), base, p)
+        }
+    }
+
+    override fun clockCardWidth(time: String, weekday: String, maxWidth: Float): Float {
+        val tw = digitsWidth(time, digitScale(time, maxWidth - 48, 8))
+        val ww = font(fonts.silkscreen, 14f, pal.ink).measureText(weekday)
+        return minOf(maxWidth, Math.round(maxOf(tw.toFloat(), ww) + 48).toFloat())
+    }
+
+    override fun drawClockCard(c: Canvas, r: RectF, time: String, weekday: String) {
+        panel(c, r, 12f, 4f)
+        // Content box: 2px border + 14px padding top; time line is 80px, weekday line 16px.
+        val top = r.top + 16
+        drawDigits(c, time, r.centerX(), top + 40, digitScale(time, r.width() - 48, 8), pal.ink)
+        val wp = font(fonts.silkscreen, 14f, pal.ink).apply { textAlign = Paint.Align.CENTER }
+        c.drawText(weekday, r.centerX(), capBaseline(wp, top + 80 + 8), wp)
+    }
+
+    override fun drawSideBars(c: Canvas, x: Float, top: Float, filled: Int, rightSide: Boolean, glyph: PixelIcon) {
+        for (i in 0 until 5) {
+            // Left: widths 14,12,10,8,6 (longest first). Right: 6,8,10,12,14.
+            val w = if (rightSide) 6f + 2 * i else 14f - 2 * i
+            val rank = if (rightSide) 4 - i else i  // 0 = longest bar
+            crisp.color = if (rank < filled) pal.onBg else pal.dim
+            val y = top + i * 9
+            if (rightSide) c.drawRect(x - w, y, x, y + 6, crisp) else c.drawRect(x, y, x + w, y + 6, crisp)
+        }
+        val gy = top + 5 * 9
+        drawIcon(c, glyph, if (rightSide) x - 14 else x, gy, 2, dark = pal.onBg)
+    }
+
+    override fun drawHint(c: Canvas, cx: Float, cy: Float, text: String) {
+        val p = font(fonts.pixelifyBold, 16f, pal.onBg).apply { textAlign = Paint.Align.CENTER }
+        c.drawText(text, cx, capBaseline(p, cy), p)
+    }
+
+    override fun drawAppCircle(c: Canvas, cx: Float, cy: Float, diameter: Float, app: AppEntry, selected: Boolean) {
+        val r = diameter / 2
+        val shadow = if (selected) 4f else if (diameter >= 50) 3f else 2f
+        fill.color = pal.shadow
+        c.drawCircle(cx + shadow, cy + shadow, r, fill)
+        fill.color = pal.ink; c.drawCircle(cx, cy, r, fill)
+        fill.color = colorFor(app)
+        c.drawCircle(cx, cy, r - 2, fill)
+        if (selected) {
+            fill.color = Color.WHITE; c.drawCircle(cx, cy, r - 3, fill)
+            fill.color = colorFor(app); c.drawCircle(cx, cy, r - 6, fill)
+        }
+
+        val scale = if (diameter >= 60) 3 else 2
+        val size = 12f * scale
+        val x = Math.round(cx - size / 2).toFloat()
+        val y = Math.round(cy - size / 2).toFloat()
+        val role = app.role
+        if (role != null) {
+            drawIcon(c, iconFor(role), x, y, scale)
+        } else {
+            pixelatedIcon(app)?.let { c.drawBitmap(it, null, RectF(x, y, x + size, y + size), bmpPaint) }
+        }
+    }
+
+    override fun drawAppLabel(c: Canvas, cx: Float, top: Float, text: String) {
+        val p = font(fonts.silkscreen, 11f, pal.onBg).apply { textAlign = Paint.Align.CENTER }
+        var s = text
+        while (s.length > 3 && p.measureText(s) > 78) s = s.dropLast(1)
+        if (s != text) s = s.dropLast(1) + "."
+        c.drawText(s, cx, capBaseline(p, top + 6), p)
+    }
+
+    override fun drawClockBand(c: Canvas, r: RectF, time: String, weekday: String) {
+        panel(c, r, 12f, 4f)
+        val cy = r.centerY()
+        val k = 5
+        drawDigits(c, time, r.left + 16 + digitsWidth(time, k) / 2f, cy, k, pal.ink)
+        val wp = font(fonts.silkscreen, 14f, pal.ink).apply { textAlign = Paint.Align.RIGHT }
+        c.drawText(weekday, r.right - 16, capBaseline(wp, cy), wp)
+    }
+
+    override fun drawNotifPanel(c: Canvas, r: RectF, first: Int, visible: Int, total: Int) {
+        panel(c, r, 12f, 4f)
+        if (total > visible) {
+            val x = r.right - 9
+            val top = r.top + 10; val bottom = r.bottom - 10
+            crisp.color = pal.dim; c.drawRect(x, top, x + 3, bottom, crisp)
+            val h = (bottom - top) * visible / total
+            val y = top + (bottom - top - h) * first / (total - visible).coerceAtLeast(1)
+            crisp.color = pal.ink; c.drawRect(x, Math.round(y).toFloat(), x + 3, Math.round(y + h).toFloat(), crisp)
+        }
+    }
+
+    override fun drawNotifRow(c: Canvas, r: RectF, app: AppEntry?, title: String, text: String, time: String, selected: Boolean) {
+        if (selected) {
+            fill.color = pal.ink; c.drawRoundRect(r, 8f, 8f, fill)
+            fill.color = pal.accent; c.drawRoundRect(r.left + 2, r.top + 2, r.right - 2, r.bottom - 2, 6f, 6f, fill)
+        }
+        val cy = r.centerY()
+        if (app != null) drawAppCircle(c, r.left + 20, cy - 1, 30f, app, false)
+        val x = r.left + 42
+        val tp = font(fonts.pixelifyMedium, 12f, pal.ink).apply { textAlign = Paint.Align.RIGHT }
+        val tw = if (time.isEmpty()) 0f else tp.measureText(time) + 6
+        c.drawText(time, r.right - 8, capBaseline(tp, cy - 8), tp)
+        val hp = font(fonts.pixelifyBold, 14f, pal.ink)
+        c.drawText(ellipsize(hp, title, r.right - 8 - tw - x), x, capBaseline(hp, cy - 8), hp)
+        if (text.isNotEmpty()) {
+            val bp = font(fonts.pixelifyMedium, 13f, pal.ink)
+            c.drawText(ellipsize(bp, text, r.right - 8 - x), x, capBaseline(bp, cy + 9), bp)
+        }
+    }
+
+    override fun drawFlash(c: Canvas, cx: Float, cy: Float, text: String) {
+        val p = font(fonts.pixelifyBold, 20f, pal.ink).apply { textAlign = Paint.Align.CENTER }
+        val w = Math.round(p.measureText(text) + 32).toFloat()
+        val r = RectF(Math.round(cx - w / 2).toFloat(), cy - 18, 0f, cy + 18).also { it.right = it.left + w }
+        panel(c, r, 18f, 4f, pal.accent)
+        c.drawText(text, r.centerX(), capBaseline(p, cy), p)
+    }
+
+    override fun drawSettingRow(c: Canvas, r: RectF, label: String, value: String, selected: Boolean) {
+        panel(c, r, 10f, if (selected) 3f else 0f, if (selected) pal.accent else pal.panel)
+        val cy = r.centerY()
+        val lp = font(fonts.silkscreen, 11f, pal.ink)
+        c.drawText(label, r.left + 12, capBaseline(lp, cy), lp)
+        val vp = font(fonts.pixelifyBold, 16f, pal.ink).apply { textAlign = Paint.Align.RIGHT }
+        c.drawText(value, r.right - 12, capBaseline(vp, cy), vp)
+    }
+
+    override fun drawPreviewFrame(c: Canvas, r: RectF) = panel(c, r, 4f, 4f)
+
+    override fun drawTitlePill(c: Canvas, left: Float, top: Float, maxWidth: Float, text: String) {
+        val p = font(fonts.pixelifyBold, 24f, pal.ink)
+        while (p.measureText(text) > maxWidth - 36 && p.textSize > 12f) p.textSize -= 1f
+        val w = Math.round(p.measureText(text) + 36).toFloat()
+        val r = RectF(left, top, left + w, top + 33)
+        fill.color = pal.ink; c.drawRoundRect(r, 16.5f, 16.5f, fill)
+        fill.color = pal.panel; c.drawRoundRect(r.left + 2, r.top + 2, r.right - 2, r.bottom - 2, 14.5f, 14.5f, fill)
+        p.textAlign = Paint.Align.CENTER
+        c.drawText(text, r.centerX(), capBaseline(p, r.centerY()), p)
+    }
+
+    override fun drawArtPanel(c: Canvas, r: RectF, app: AppEntry) {
+        panel(c, r, 16f, 5f)
+        val scale = 11
+        val size = 12f * scale
+        val x = Math.round(r.centerX() - size / 2).toFloat()
+        val y = Math.round(r.centerY() - size / 2).toFloat()
+        val role = app.role
+        if (role != null) {
+            drawIcon(c, iconFor(role), x, y, scale, colorFor(app))
+        } else {
+            pixelatedIcon(app)?.let { c.drawBitmap(it, null, RectF(x, y, x + size, y + size), bmpPaint) }
+        }
+    }
+
+    override fun drawMenuHint(c: Canvas, right: Float, cy: Float, text: String) {
+        val glyph = 24f
+        drawIcon(c, PixelIcons.keypad, right - glyph, cy - glyph / 2, 2, dark = pal.onBg)
+        val p = font(fonts.pixelifyBold, 17f, pal.onBg).apply { textAlign = Paint.Align.RIGHT }
+        c.drawText(text, right - glyph - 8, capBaseline(p, cy), p)
+    }
+}

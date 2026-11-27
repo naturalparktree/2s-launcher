@@ -1,0 +1,925 @@
+package com.tt990.launcher
+
+import android.Manifest
+import android.app.Activity
+import android.app.ActivityOptions
+import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.ContentValues
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.content.Context
+import android.content.IntentFilter
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Bundle
+import android.os.Environment
+import android.provider.ContactsContract.CommonDataKinds.Phone as P
+import android.provider.MediaStore
+import android.text.format.DateFormat
+import android.util.Log
+import android.view.KeyEvent
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import com.tt990.launcher.data.AppEntry
+import com.tt990.launcher.data.AppSlots
+import com.tt990.launcher.data.NotifItem
+import com.tt990.launcher.data.NotifStore
+import com.tt990.launcher.ui.NotifRow
+import com.tt990.launcher.data.PhoneStatus
+import com.tt990.launcher.theme.CarouselTheme
+import com.tt990.launcher.theme.Fonts
+import com.tt990.launcher.theme.GlossPalette
+import com.tt990.launcher.theme.GlossTheme
+import com.tt990.launcher.theme.PixelTheme
+import com.tt990.launcher.theme.PixelPalette
+import com.tt990.launcher.theme.LcdTheme
+import com.tt990.launcher.theme.PixelIcon
+import com.tt990.launcher.theme.PixelIcons
+import com.tt990.launcher.theme.LcdPalette
+import com.tt990.launcher.theme.Y2kPalette
+import com.tt990.launcher.theme.Y2kTheme
+import com.tt990.launcher.data.Role
+import com.tt990.launcher.ui.CarouselView
+import com.tt990.launcher.ui.IdleState
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.Normalizer
+import java.util.Date
+import java.util.Locale
+
+class MainActivity : Activity() {
+
+    private lateinit var view: CarouselView
+    private val settings by lazy { getSharedPreferences("settings", MODE_PRIVATE) }
+    private val dialPrefs by lazy { getSharedPreferences("speeddial", MODE_PRIVATE) }
+
+    private lateinit var slots: AppSlots
+    private lateinit var status: PhoneStatus
+
+    // ---- looks: theme + palette per theme ----------------------------------------------
+
+    /** One selectable theme with its own palettes; [key] is its palette pref. */
+    private class ThemeSlot(val name: String, val key: String, val theme: CarouselTheme,
+                            val palettes: List<String>, val setPal: (Int) -> Unit)
+
+    private lateinit var themes: List<ThemeSlot>
+
+    /** [pals] holds the chosen palette of every theme, in [themes] order. */
+    /** [tones]: key sound set, an index into KeySounds.NAMES (0 = Off). */
+    private data class Look(val theme: Int, val pals: List<Int>, val notif: Boolean, val tones: Int)
+
+    private lateinit var saved: Look
+    /** Non-null while the settings screen is open: the look being previewed. */
+    private var pending: Look? = null
+    private val look get() = pending ?: saved
+
+    private fun loadLook(): Look {
+        // Migrate the old single "palette" index (0-4 Pixel palettes, 5 = LCD).
+        if (!settings.contains("theme") && settings.contains("palette")) {
+            val old = settings.getInt("palette", 0)
+            settings.edit().putInt("theme", if (old >= 5) 1 else 0).putInt("pal_pixel", if (old >= 5) 0 else old).apply()
+        }
+        return Look(settings.getInt("theme", 0).coerceIn(0, themes.size - 1),
+            themes.map { settings.getInt(it.key, 0) }, settings.getBoolean("notif_centre", true),
+            settings.getInt("key_tones", 1))
+    }
+
+    private fun saveLook(l: Look) {
+        val e = settings.edit().putInt("theme", l.theme).putBoolean("notif_centre", l.notif).putInt("key_tones", l.tones)
+        themes.forEachIndexed { i, t -> e.putInt(t.key, l.pals[i]) }
+        e.apply()
+        saved = l
+    }
+
+    private fun applyLook(l: Look) {
+        themes.forEachIndexed { i, t -> t.setPal(Math.floorMod(l.pals[i], t.palettes.size)) }
+        view.theme = themes[l.theme].theme
+        view.invalidate()
+    }
+
+    private fun paletteOf(l: Look) = Math.floorMod(l.pals[l.theme], themes[l.theme].palettes.size)
+    private fun withPalette(l: Look, i: Int): Look {
+        val n = themes[l.theme].palettes.size
+        return l.copy(pals = l.pals.toMutableList().also { it[l.theme] = Math.floorMod(i, n) })
+    }
+
+    /** `*`: next palette of the current theme; saved straight away. */
+    private fun nextPalette() {
+        val l = withPalette(saved, paletteOf(saved) + 1)
+        saveLook(l); applyLook(l)
+        view.flash(themes[l.theme].palettes[paletteOf(l)])
+    }
+
+    // ---- settings screen -----------------------------------------------------------------
+    // Main page: Theme / Palette / Notifications / Ringtone / Keys / Speed dial / Backup.
+    // Sub pages: Keys (1-9 + 3 shortcut keys), Speed dial (hold 1-9).
+    // Everything is pending until Save; Cancel restores the saved state.
+
+    private enum class Page { MAIN, KEYS, DIAL }
+    private var page = Page.MAIN
+
+    private var pendingSlots: MutableList<String>? = null
+    private var pendingDock: MutableList<String>? = null
+    private var pendingDial: MutableList<String>? = null
+    /** Backup row: false = Save, true = Restore. */
+    private var backupRestore = false
+    /** Index being picked: 0-8 keypad, 9-11 shortcut keys, 100-108 speed dial; -1 = none. */
+    private var pickIndex = -1
+
+    private fun openSettings() {
+        pending = saved
+        pendingSlots = slots.slotTokens.toMutableList()
+        pendingDock = slots.dockTokens.toMutableList()
+        pendingDial = loadDial().toMutableList()
+        backupRestore = false
+        setPage(Page.MAIN, 0)
+        view.mode = CarouselView.Mode.SETTINGS
+    }
+
+    private fun setPage(p: Page, sel: Int) {
+        page = p
+        view.settingsKeysPage = p != Page.MAIN
+        view.settingSel = sel
+        updateSettingRows()
+    }
+
+    private fun keyLabel(i: Int) = if (i < 9) "Key ${i + 1}" else "Shortcut ${i - 8}"
+    private fun keyToken(i: Int) = if (i < 9) pendingSlots!![i] else pendingDock!![i - 9]
+
+    private fun updateSettingRows() {
+        when (page) {
+            Page.KEYS -> {
+                view.settingRows = (0 until 12).map { i -> keyLabel(i) to (slots.entryFor(keyToken(i))?.label ?: "(empty)") }
+                return
+            }
+            Page.DIAL -> {
+                view.settingRows = (0 until 9).map { i -> "Hold ${i + 1}" to (dialName(pendingDial!![i]) ?: "(empty)") }
+                return
+            }
+            Page.MAIN -> {}
+        }
+        val l = look
+        fun v(i: Int, s: String) = if (view.settingSel == i) "<  $s  >" else s
+        view.settingRows = listOf(
+            "Theme" to v(0, themes[l.theme].name),
+            "Palette" to v(1, themes[l.theme].palettes[paletteOf(l)]),
+            "Notifications" to v(2, if (l.notif) "On" else "Off"),
+            "Key tones" to v(3, com.tt990.launcher.data.KeySounds.NAMES[l.tones.coerceIn(0, com.tt990.launcher.data.KeySounds.NAMES.size - 1)]),
+            "Ringtone" to ringtoneTitle(),
+            "Keys" to "Edit  >",
+            "Speed dial" to "Edit  >",
+            "Backup" to v(7, if (backupRestore) "Restore" else "Save"),
+        )
+    }
+
+    private fun changeSetting(dir: Int) {
+        val l = pending ?: return
+        if (view.settingSel == 7) { backupRestore = !backupRestore; updateSettingRows(); return }
+        pending = when (view.settingSel) {
+            0 -> l.copy(theme = Math.floorMod(l.theme + dir, themes.size))
+            1 -> withPalette(l, paletteOf(l) + dir)
+            2 -> l.copy(notif = !l.notif)
+            3 -> l.copy(tones = Math.floorMod(l.tones + dir, com.tt990.launcher.data.KeySounds.NAMES.size))
+            else -> return
+        }
+        applyLook(look); updateSettingRows(); refresh()
+        if (view.settingSel == 3) keyTone(KeyEvent.KEYCODE_DPAD_CENTER, preview = true)
+    }
+
+    private fun closeSettings(save: Boolean) {
+        val l = pending ?: return
+        pending = null
+        val newSlots = pendingSlots
+        val newDock = pendingDock
+        val newDial = pendingDial
+        pendingSlots = null; pendingDock = null; pendingDial = null
+        var note: String? = if (save) "Saved" else null
+        if (save) {
+            saveLook(l)
+            if (newSlots != null && newDock != null) {
+                val dockChanged = newDock != slots.dockTokens
+                slots.save(newSlots, newDock)
+                if (dockChanged && !writeShortcutKeys()) note = "Shortcut keys need adb"
+            }
+            if (newDial != null) saveDial(newDial)
+        }
+        applyLook(saved)
+        page = Page.MAIN
+        view.settingsKeysPage = false
+        view.mode = CarouselView.Mode.IDLE
+        refresh()
+        note?.let { view.flash(it) }
+    }
+
+    /** Points the phone's 3 hardware shortcut keys at the dock apps. Needs WRITE_SECURE_SETTINGS (granted via adb). */
+    private fun writeShortcutKeys(): Boolean = try {
+        listOf("first_shortcut", "second_shortcut", "third_shortcut").forEachIndexed { i, key ->
+            val pkg = slots.entryFor(slots.dockTokens.getOrElse(i) { "" })?.component?.packageName
+            if (pkg != null) android.provider.Settings.Secure.putString(contentResolver, key, pkg)
+        }
+        true
+    } catch (e: SecurityException) { false }
+
+    /** Keys on the settings screen. Returns true if used. */
+    private fun settingsKey(keyCode: Int): Boolean {
+        if (view.mode != CarouselView.Mode.SETTINGS) return false
+        val sub = page != Page.MAIN
+        when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP -> { view.settingSel = Math.floorMod(view.settingSel - 1, view.settingRows.size); updateSettingRows() }
+            KeyEvent.KEYCODE_DPAD_DOWN -> { view.settingSel = Math.floorMod(view.settingSel + 1, view.settingRows.size); updateSettingRows() }
+            KeyEvent.KEYCODE_DPAD_LEFT -> if (!sub) changeSetting(-1)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> if (!sub) changeSetting(1)
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> when {
+                page == Page.KEYS -> openPicker(view.settingSel)
+                page == Page.DIAL -> openDialPicker(view.settingSel)
+                view.settingSel == 4 -> pickRingtone()
+                view.settingSel == 5 -> setPage(Page.KEYS, 0)
+                view.settingSel == 6 -> setPage(Page.DIAL, 0)
+                view.settingSel == 7 -> if (backupRestore) pickRestoreFile() else saveBackup()
+                else -> closeSettings(save = true)
+            }
+            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SOFT_LEFT -> settingsBack()
+            KeyEvent.KEYCODE_BACK -> return false   // handled on key up (tracked)
+            else -> {}   // swallow other keys while in settings
+        }
+        return true
+    }
+
+    /** Left soft / Back in settings: sub page -> main page; main page -> cancel. */
+    private fun settingsBack() {
+        when (page) {
+            Page.KEYS -> setPage(Page.MAIN, 5)
+            Page.DIAL -> setPage(Page.MAIN, 6)
+            Page.MAIN -> closeSettings(save = false)
+        }
+    }
+
+    // ---- app picker (the ring, used to choose an app for a key) ---------------------------
+
+    private fun noneEntry() = AppEntry(ComponentName(packageName, "none"), "(empty)", null, null)
+    private fun isNone(e: AppEntry) = e.component.className == "none" && e.component.packageName == packageName
+
+    private fun openPicker(index: Int) {
+        pickIndex = index
+        val shortcut = index >= 9
+        val torch = slots.entryFor("role:TORCH")!!
+        val apps = slots.allApps()
+        // Firmware shortcut keys can only open real apps.
+        val list = if (shortcut) apps.filter { it.role != Role.LAUNCHER }
+            else (apps + torch).sortedBy { it.label.lowercase() } + noneEntry()
+        val current = slots.entryFor(keyToken(index))?.component
+        startPicker(list, list.indexOfFirst { it.component == current })
+    }
+
+    private fun startPicker(list: List<AppEntry>, sel: Int) {
+        resetSearch()
+        view.picking = true
+        view.setRing(list, CarouselView.Ring.ALL, sel.coerceAtLeast(0))
+        view.mode = CarouselView.Mode.MENU
+    }
+
+    private fun closePicker(pick: AppEntry?) {
+        val i = pickIndex
+        if (pick != null && i >= 0) {
+            if (i >= 100) {
+                pendingDial!![i - 100] = if (isNone(pick)) "" else pick.label + "\t" + pick.component.className
+            } else {
+                val token = if (isNone(pick)) "" else slots.tokenFor(pick)
+                if (i < 9) pendingSlots!![i] = token else pendingDock!![i - 9] = token
+            }
+        }
+        pickIndex = -1
+        resetSearch()
+        view.picking = false
+        view.mode = CarouselView.Mode.SETTINGS
+        view.settingsKeysPage = true
+        updateSettingRows()
+        refresh()
+    }
+
+    /** Keys while picking. Returns true if used. */
+    private fun pickerKey(keyCode: Int, event: KeyEvent): Boolean {
+        if (pickIndex < 0) return false
+        when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_UP -> view.turn(-1)
+            KeyEvent.KEYCODE_DPAD_DOWN -> view.turn(1)
+            KeyEvent.KEYCODE_DPAD_LEFT -> view.jumpLetter(-1)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> view.jumpLetter(1)
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> closePicker(view.selectedApp)
+            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SOFT_LEFT -> closePicker(null)
+            KeyEvent.KEYCODE_BACK -> return false   // handled on key up (tracked)
+            in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> if (event.repeatCount == 0) typeKey(keyCode)
+            else -> {}
+        }
+        return true
+    }
+
+    // ---- speed dial ----------------------------------------------------------------------
+    // Hold 1-9 to call. Stored in prefs "speeddial" as d1..d9 = "name<TAB>number". Empty by default.
+
+    private fun loadDial(): List<String> = (1..9).map { dialPrefs.getString("d$it", "") ?: "" }
+    private fun saveDial(d: List<String>) {
+        val e = dialPrefs.edit()
+        d.forEachIndexed { i, v -> e.putString("d${i + 1}", v) }
+        e.apply()
+    }
+    private fun dialName(v: String) = v.substringBefore('\t').ifEmpty { null }
+    private fun dialNumber(v: String) = v.substringAfter('\t', "").ifEmpty { null }
+
+    private var dialPickWaiting = -1
+
+    private fun openDialPicker(index: Int) {
+        if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+            dialPickWaiting = index
+            requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE), REQ_CONTACTS)
+            return
+        }
+        val contacts = loadContacts()
+        if (contacts.isEmpty() && pendingDial!![index].isEmpty()) { view.flash("No contacts found"); return }
+        val list = contacts + noneEntry()
+        pickIndex = 100 + index
+        val cur = dialNumber(pendingDial!![index])
+        startPicker(list, list.indexOfFirst { it.component.className == cur })
+    }
+
+    /** Every phone number in Contacts, A-Z. A contact with several numbers gets one entry per number. */
+    private fun loadContacts(): List<AppEntry> {
+        data class Row(val name: String, val number: String, val type: String)
+        val rows = ArrayList<Row>()
+        try {
+            contentResolver.query(P.CONTENT_URI, arrayOf(P.DISPLAY_NAME, P.NUMBER, P.TYPE, P.LABEL),
+                null, null, P.DISPLAY_NAME + " COLLATE NOCASE ASC")?.use { c ->
+                val seen = HashSet<String>()
+                while (c.moveToNext()) {
+                    val name = c.getString(0) ?: continue
+                    val number = c.getString(1) ?: continue
+                    val key = name + "|" + number.filter { it.isDigit() || it == '+' }
+                    if (!seen.add(key)) continue
+                    val type = P.getTypeLabel(resources, c.getInt(2), c.getString(3)).toString()
+                    rows += Row(name, number, type)
+                }
+            }
+        } catch (e: Exception) { Log.w(TAG, "contacts", e) }
+        val count = rows.groupingBy { it.name }.eachCount()
+        return rows.map { r ->
+            val label = if ((count[r.name] ?: 0) > 1) "${r.name} (${r.type})" else r.name
+            AppEntry(ComponentName("tel", r.number), label, Role.CONTACTS, null, note = r.number)
+        }
+    }
+
+    /** Calls the contact on [n] (1-9). Returns false when that key has no contact. */
+    private fun speedDial(n: Int): Boolean {
+        val v = loadDial()[n - 1]
+        val number = dialNumber(v) ?: return false
+        val canCall = checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED
+        val i = Intent(if (canCall) Intent.ACTION_CALL else Intent.ACTION_DIAL, Uri.fromParts("tel", number, null))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        try { startActivity(i) } catch (e: Exception) { view.flash("Can't call") }
+        return true
+    }
+
+    // ---- type to find in the All ring (multi-tap, like texting) -------------------------
+    // 5 = J, 5 5 = K, 5 5 5 = L. A different key, or a 1 s pause, moves on to the next letter.
+    // 0 types a space. The search clears 2.5 s after the last key.
+
+    private val TAP = mapOf(
+        KeyEvent.KEYCODE_2 to "abc2", KeyEvent.KEYCODE_3 to "def3", KeyEvent.KEYCODE_4 to "ghi4",
+        KeyEvent.KEYCODE_5 to "jkl5", KeyEvent.KEYCODE_6 to "mno6", KeyEvent.KEYCODE_7 to "pqrs7",
+        KeyEvent.KEYCODE_8 to "tuv8", KeyEvent.KEYCODE_9 to "wxyz9", KeyEvent.KEYCODE_0 to " 0",
+    )
+    private var typed = ""
+    private var tapKey = -1
+    private var tapTime = 0L
+    private val typedReset = Runnable { resetSearch() }
+
+    private fun resetSearch() {
+        view.removeCallbacks(typedReset)
+        typed = ""; tapKey = -1; view.search = ""
+    }
+
+    /** Lower case, accents removed. */
+    private fun plain(s: String) = Normalizer.normalize(s.lowercase(Locale.ROOT), Normalizer.Form.NFD)
+        .filter { Character.getType(it) != Character.NON_SPACING_MARK.toInt() }
+
+    /** First app whose name starts with [q]; failing that, the first with a word starting with [q]. */
+    private fun findTyped(apps: List<AppEntry>, q: String): Int {
+        val names = apps.map { plain(it.label) }
+        names.indexOfFirst { it.startsWith(q) }.let { if (it >= 0) return it }
+        return names.indexOfFirst { n -> n.split(Regex("[^\\p{L}\\p{N}]+")).any { it.startsWith(q.trimStart()) } }
+    }
+
+    private fun typeKey(keyCode: Int) {
+        val letters = TAP[keyCode] ?: return
+        val now = android.os.SystemClock.uptimeMillis()
+        typed = if (keyCode == tapKey && now - tapTime < 1000 && typed.isNotEmpty()) {
+            val i = letters.indexOf(typed.last())
+            typed.dropLast(1) + letters[(i + 1) % letters.length]
+        } else typed + letters[0]
+        tapKey = keyCode; tapTime = now
+        val i = findTyped(view.ringApps, typed)
+        view.search = typed.uppercase().replace(' ', '_') + if (i < 0) "?" else ""
+        if (i >= 0) view.select(i)
+        view.removeCallbacks(typedReset)
+        view.postDelayed(typedReset, 2500)
+    }
+
+    // ---- backup --------------------------------------------------------------------------
+    // Save writes Download/2s-launcher-backup.json (no permission needed). Restore opens the
+    // system file picker, so a backup made before a reinstall can be read back.
+
+    private val backupFiles = listOf("settings", "slots", "speeddial")
+
+    private fun backupJson(): String {
+        val root = JSONObject().put("app", "2s launcher").put("version", 1)
+        for (f in backupFiles) {
+            val o = JSONObject()
+            for ((k, v) in getSharedPreferences(f, MODE_PRIVATE).all) {
+                if (k == KEY_BACKUP_URI) continue
+                o.put(k, when (v) {
+                    is Int -> JSONObject().put("i", v)
+                    is Boolean -> JSONObject().put("b", v)
+                    is String -> JSONObject().put("s", v)
+                    is Long -> JSONObject().put("l", v)
+                    is Float -> JSONObject().put("f", v.toDouble())
+                    is Set<*> -> JSONObject().put("set", JSONArray(v.map { it.toString() }))
+                    else -> continue
+                })
+            }
+            root.put(f, o)
+        }
+        return root.toString(2)
+    }
+
+    private fun saveBackup() {
+        // Save the pending settings first so the backup holds what's on screen.
+        val l = pending
+        if (l != null) {
+            saveLook(l)
+            slots.save(pendingSlots!!, pendingDock!!)
+            saveDial(pendingDial!!)
+        }
+        val bytes = backupJson().toByteArray()
+        val cr = contentResolver
+        fun write(u: Uri) = cr.openOutputStream(u, "wt")!!.use { it.write(bytes) }
+        try {
+            val old = settings.getString(KEY_BACKUP_URI, null)?.let(Uri::parse)
+            try {
+                if (old == null) throw IllegalStateException()
+                write(old)
+            } catch (e: Exception) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, "2s-launcher-backup.json")
+                    put(MediaStore.Downloads.MIME_TYPE, "application/json")
+                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                }
+                val u = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: throw IllegalStateException("insert")
+                write(u)
+                settings.edit().putString(KEY_BACKUP_URI, u.toString()).apply()
+            }
+            view.flash("Saved to Download")
+        } catch (e: Exception) {
+            Log.w(TAG, "backup", e)
+            view.flash("Backup failed")
+        }
+    }
+
+    private fun pickRestoreFile() {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+            .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/json", "application/octet-stream", "text/plain"))
+        try { startActivityForResult(i, REQ_RESTORE) } catch (e: Exception) { view.flash("No file picker") }
+    }
+
+    private fun restoreBackup(uri: Uri) {
+        try {
+            val text = contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() }
+            val root = JSONObject(text)
+            if (root.optString("app") != "2s launcher") { view.flash("Not a 2s backup"); return }
+            val keepUri = settings.getString(KEY_BACKUP_URI, null)
+            for (f in backupFiles) {
+                val o = root.optJSONObject(f) ?: continue
+                val e = getSharedPreferences(f, MODE_PRIVATE).edit().clear()
+                for (k in o.keys()) {
+                    val v = o.getJSONObject(k)
+                    when {
+                        v.has("i") -> e.putInt(k, v.getInt("i"))
+                        v.has("b") -> e.putBoolean(k, v.getBoolean("b"))
+                        v.has("s") -> e.putString(k, v.getString("s"))
+                        v.has("l") -> e.putLong(k, v.getLong("l"))
+                        v.has("f") -> e.putFloat(k, v.getDouble("f").toFloat())
+                        v.has("set") -> e.putStringSet(k, v.getJSONArray("set").let { a -> (0 until a.length()).map { a.getString(it) }.toSet() })
+                    }
+                }
+                if (f == "settings" && keepUri != null) e.putString(KEY_BACKUP_URI, keepUri)
+                e.commit()
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "restore", e)
+            view.flash("Can't read backup"); return
+        }
+        pending = null; pendingSlots = null; pendingDock = null; pendingDial = null
+        pickIndex = -1; view.picking = false
+        page = Page.MAIN; view.settingsKeysPage = false
+        saved = loadLook()
+        applyLook(saved)
+        slots.load()
+        writeShortcutKeys()
+        view.mode = CarouselView.Mode.IDLE
+        refresh()
+        view.flash("Restored")
+    }
+
+    // ---- key tones -------------------------------------------------------------------------
+    // Played for keys that reach the launcher (Call/End never do). Silent in Vibrate/Silent mode;
+    // loudness follows the system volume. Sounds are synthesised in KeySounds.
+
+    private lateinit var sounds: com.tt990.launcher.data.KeySounds
+
+    private fun keyTone(keyCode: Int, preview: Boolean = false) {
+        if (audio.ringerMode != android.media.AudioManager.RINGER_MODE_NORMAL) return
+        sounds.play(look.tones, keyCode, whenReady = preview)
+    }
+
+    override fun onDestroy() {
+        sounds.release()
+        super.onDestroy()
+    }
+
+    // ---- ringer mode & ringtone -------------------------------------------------------------
+
+    private val audio by lazy { getSystemService(android.media.AudioManager::class.java) }
+
+    private fun ringIcon() = when (audio.ringerMode) {
+        android.media.AudioManager.RINGER_MODE_SILENT -> PixelIcons.mute
+        android.media.AudioManager.RINGER_MODE_VIBRATE -> PixelIcons.vibrate
+        else -> PixelIcons.bell
+    }
+
+    /** `0` on the home screen: Ring -> Vibrate -> Silent -> Ring. */
+    private fun cycleRinger() {
+        val am = audio
+        val next = when (am.ringerMode) {
+            android.media.AudioManager.RINGER_MODE_NORMAL -> android.media.AudioManager.RINGER_MODE_VIBRATE
+            android.media.AudioManager.RINGER_MODE_VIBRATE -> android.media.AudioManager.RINGER_MODE_SILENT
+            else -> android.media.AudioManager.RINGER_MODE_NORMAL
+        }
+        try {
+            am.ringerMode = next
+        } catch (e: SecurityException) {
+            // Silent needs "Do Not Disturb access"; fall back to Ring.
+            am.ringerMode = android.media.AudioManager.RINGER_MODE_NORMAL
+            view.flash("Silent needs DND access"); refresh(); return
+        }
+        view.flash(when (next) {
+            android.media.AudioManager.RINGER_MODE_VIBRATE -> "Vibrate"
+            android.media.AudioManager.RINGER_MODE_SILENT -> "Silent"
+            else -> "Ring"
+        })
+        refresh()
+    }
+
+    private fun ringtoneTitle(): String = try {
+        val uri = android.media.RingtoneManager.getActualDefaultRingtoneUri(this, android.media.RingtoneManager.TYPE_RINGTONE)
+        if (uri == null) "None" else android.media.RingtoneManager.getRingtone(this, uri)?.getTitle(this) ?: "?"
+    } catch (e: Exception) { "?" }
+
+    /** Opens the system ringtone list. The choice applies straight away (not part of Save). */
+    private fun pickRingtone() {
+        val current = android.media.RingtoneManager.getActualDefaultRingtoneUri(this, android.media.RingtoneManager.TYPE_RINGTONE)
+        val i = Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER)
+            .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE, android.media.RingtoneManager.TYPE_RINGTONE)
+            .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, current)
+            .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, false)
+            .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+            .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TITLE, "Ringtone")
+        try { startActivityForResult(i, REQ_RINGTONE) } catch (e: Exception) { view.flash("No ringtone list") }
+    }
+
+    @Deprecated("Activity result API not used; plain Activity.")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (resultCode != RESULT_OK) return
+        if (requestCode == REQ_RESTORE) { data?.data?.let(::restoreBackup); return }
+        if (requestCode != REQ_RINGTONE) return
+        val uri: Uri? = data?.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+        if (uri == null) return
+        if (!android.provider.Settings.System.canWrite(this)) { view.flash("Ringtone needs adb grant"); return }
+        android.media.RingtoneManager.setActualDefaultRingtoneUri(this, android.media.RingtoneManager.TYPE_RINGTONE, uri)
+        updateSettingRows()
+        view.flash(ringtoneTitle())
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val fonts = Fonts(this)
+        val pixel = PixelTheme(fonts)
+        val lcd = LcdTheme(fonts)
+        val gloss = GlossTheme(fonts)
+        val y2k = Y2kTheme(fonts)
+        themes = listOf(
+            ThemeSlot("Pixel", "pal_pixel", pixel, PixelPalette.ALL.map { it.name }) { pixel.pal = PixelPalette.ALL[it] },
+            ThemeSlot("LCD", "pal_lcd", lcd, LcdPalette.ALL.map { it.name }) { lcd.pal = LcdPalette.ALL[it] },
+            ThemeSlot("Gloss", "pal_gloss", gloss, GlossPalette.ALL.map { it.name }) { gloss.pal = GlossPalette.ALL[it] },
+            ThemeSlot("Y2K", "pal_y2k", y2k, Y2kPalette.ALL.map { it.name }) { y2k.pal = Y2kPalette.ALL[it] },
+        )
+        view = CarouselView(this, pixel)
+        sounds = com.tt990.launcher.data.KeySounds(this)
+        saved = loadLook()
+        sounds.prepare(saved.tones)
+        applyLook(saved)
+        setContentView(view)
+        slots = AppSlots(this)
+        status = PhoneStatus(this) { refresh() }
+        getSystemService(CameraManager::class.java)?.registerTorchCallback(torchCallback, null)
+        registerReceiver(object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) = showIdle()
+        }, IntentFilter(Intent.ACTION_SCREEN_OFF))
+
+        if (savedInstanceState == null && !status.hasSmsPermission()) {
+            requestPermissions(arrayOf(Manifest.permission.READ_SMS), REQ_SMS)
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        hideSystemBars()
+        slots.load()
+        if (view.mode == CarouselView.Mode.MENU && pickIndex < 0) showRing(view.ring, keep = view.selectedApp?.component)
+        status.start()
+        NotifStore.addListener(notifListener)
+        NotifStore.ensureBound(this)
+        refresh()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        status.stop()
+        NotifStore.removeListener(notifListener)
+        notifFocus = -1
+    }
+
+    // ---- notification centre -------------------------------------------------------------
+
+    private val notifListener: () -> Unit = { refresh() }
+    private var notifFocus = -1
+    private var notifItems: List<NotifItem> = emptyList()
+
+    private val notifCentreOn: Boolean
+        get() = look.notif
+
+    private fun notifTime(t: Long, is24: Boolean): String {
+        val now = java.util.Calendar.getInstance()
+        val then = java.util.Calendar.getInstance().apply { timeInMillis = t }
+        val sameDay = now.get(java.util.Calendar.YEAR) == then.get(java.util.Calendar.YEAR) &&
+            now.get(java.util.Calendar.DAY_OF_YEAR) == then.get(java.util.Calendar.DAY_OF_YEAR)
+        return if (sameDay) DateFormat.format(if (is24) "H:mm" else "h:mm", t).toString()
+        else DateFormat.format("MMM d", t).toString()
+    }
+
+    private fun openNotif(item: NotifItem) {
+        val pi = item.contentIntent
+        try {
+            if (pi != null) {
+                val opts = ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(
+                    ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+                pi.send(this, 0, null, null, null, null, opts.toBundle())
+            } else {
+                packageManager.getLaunchIntentForPackage(item.packageName)?.let {
+                    startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }
+            if (item.autoCancel) NotifStore.dismiss(item)
+        } catch (e: Exception) {
+            view.flash("Can't open this")
+        }
+        notifFocus = -1
+    }
+
+    /** Handles idle-screen keys for the notification centre. Returns true if used. */
+    private fun notifKey(keyCode: Int): Boolean {
+        if (view.mode != CarouselView.Mode.IDLE || notifItems.isEmpty()) return false
+        when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_DOWN -> notifFocus = (notifFocus + 1).coerceAtMost(notifItems.size - 1)
+            KeyEvent.KEYCODE_DPAD_UP -> notifFocus = (notifFocus - 1).coerceAtLeast(-1)
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                val item = notifItems.getOrNull(notifFocus) ?: return false
+                openNotif(item)
+            }
+            KeyEvent.KEYCODE_0 -> {
+                val item = notifItems.getOrNull(notifFocus) ?: return false
+                if (item.clearable) NotifStore.dismiss(item) else view.flash("Can't clear this one")
+            }
+            else -> return false
+        }
+        refresh()
+        return true
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemBars()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        if (requestCode == REQ_SMS && status.hasSmsPermission()) {
+            status.stop(); status.start(); refresh()
+        }
+        if (requestCode == REQ_CONTACTS) {
+            val i = dialPickWaiting
+            dialPickWaiting = -1
+            if (i < 0 || pendingDial == null) return
+            if (checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) openDialPicker(i)
+            else view.flash("Needs Contacts access")
+        }
+    }
+
+    private fun hideSystemBars() {
+        window.insetsController?.let {
+            it.hide(WindowInsets.Type.systemBars())
+            it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+    }
+
+    private fun statusIcons(): List<PixelIcon> = buildList {
+        add(ringIcon())
+        if (status.wifi) add(PixelIcons.wifi)
+        if (status.bluetooth) add(PixelIcons.bluetooth)
+        if (status.plugged) add(PixelIcons.bolt)
+    }
+
+    private fun refresh() {
+        val now = Date()
+        val is24 = DateFormat.is24HourFormat(this)
+        val loc = Locale.getDefault()
+        val time = DateFormat.format(if (is24) "H:mm" else "h:mm", now).toString()
+        val ampm = DateFormat.format("a", now).toString().lowercase(loc)
+        val dateTime = DateFormat.format("MMM d, ", now).toString() + time + (if (is24) "" else " $ampm")
+        val weekday = DateFormat.format("EEEE", now).toString()
+        val unread = status.unreadTexts
+        val hint = when {
+            unread == 1 -> "1 new text"
+            unread > 1 -> "$unread new texts"
+            else -> "Press Jump for apps"
+        }
+        notifItems = if (notifCentreOn) NotifStore.items else emptyList()
+        if (notifFocus >= notifItems.size) notifFocus = notifItems.size - 1
+        val rows = notifItems.map {
+            NotifRow(slots.entryForPackage(it.packageName), it.title, it.text, notifTime(it.time, is24))
+        }
+        view.idle = IdleState(
+            time = time,
+            weekday = weekday,
+            dateTime = dateTime,
+            carrier = status.carrier,
+            signalBars = status.signalBars,
+            batteryBars = status.batteryBars,
+            hint = hint,
+            dock = pendingDock?.mapNotNull { slots.entryFor(it) } ?: slots.dock,
+            notifs = rows,
+            notifFocus = notifFocus,
+            icons = statusIcons(),
+        )
+    }
+
+    // ---- keys ----------------------------------------------------------------------------
+    // Call / End keys are never handled here, so calls always behave normally.
+    // TT990: left soft = MENU, right soft = BACK, OK = DPAD_CENTER.
+    // 1-9: a short press opens the key's app (on release); holding calls its speed-dial contact.
+    // In the All ring, 2-9 type a T9 search instead.
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        Log.i(TAG, "key down $keyCode ${KeyEvent.keyCodeToString(keyCode)} r=${event.repeatCount}")
+        val menu = view.mode == CarouselView.Mode.MENU
+        if (event.repeatCount == 0) keyTone(keyCode)
+        if (pickerKey(keyCode, event)) return true
+        if (settingsKey(keyCode)) return true
+        if (notifKey(keyCode)) return true
+        if (keyCode == KeyEvent.KEYCODE_STAR) { nextPalette(); return true }
+        if (keyCode == KeyEvent.KEYCODE_POUND) { openSettings(); return true }
+        if (keyCode == KeyEvent.KEYCODE_0 && menu && view.ring == CarouselView.Ring.ALL) { if (event.repeatCount == 0) typeKey(keyCode); return true }
+        if (keyCode == KeyEvent.KEYCODE_0 && !menu) { cycleRinger(); return true }
+        when (keyCode) {
+            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SOFT_LEFT -> {
+                if (menu) showIdle() else showRing(CarouselView.Ring.ALL)
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
+                if (!menu) showRing(CarouselView.Ring.ALL) else view.selectedApp?.let(::launch)
+                return true
+            }
+            KeyEvent.KEYCODE_DPAD_UP -> { if (menu) view.turn(-1); return true }
+            KeyEvent.KEYCODE_DPAD_DOWN -> { if (menu) view.turn(1); return true }
+            KeyEvent.KEYCODE_DPAD_LEFT -> { if (menu) view.jumpLetter(-1); return true }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> { if (menu) view.jumpLetter(1); return true }
+            KeyEvent.KEYCODE_SOFT_RIGHT -> { rightSoft(); return true }
+            in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 -> {
+                if (menu && view.ring == CarouselView.Ring.ALL) {
+                    if (event.repeatCount == 0) typeKey(keyCode)
+                    return true
+                }
+                if (event.repeatCount == 0) event.startTracking()
+                return true
+            }
+            // Track BACK so one pressed in another app (to come home) doesn't also act on release.
+            KeyEvent.KEYCODE_BACK -> { event.startTracking(); return true }
+        }
+        return super.onKeyDown(keyCode, event)
+    }
+
+    override fun onKeyLongPress(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9) {
+            return speedDial(keyCode - KeyEvent.KEYCODE_0)
+        }
+        return super.onKeyLongPress(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_BACK) {
+            if (event.isTracking && !event.isCanceled) rightSoft()
+            return true
+        }
+        if (keyCode in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9) {
+            if (event.isTracking && !event.isCanceled) {
+                slots.keySlots.getOrNull(keyCode - KeyEvent.KEYCODE_1)?.let(::launch)
+            }
+            return true
+        }
+        return super.onKeyUp(keyCode, event)
+    }
+
+    /** Idle: the Keys ring. Menu: switch between the All and Keys rings. */
+    private fun rightSoft() {
+        if (pickIndex >= 0) closePicker(null)
+        else if (view.mode == CarouselView.Mode.SETTINGS) settingsBack()
+        else if (view.mode == CarouselView.Mode.IDLE) showRing(CarouselView.Ring.KEYS)
+        else showRing(if (view.ring == CarouselView.Ring.ALL) CarouselView.Ring.KEYS else CarouselView.Ring.ALL)
+    }
+
+    private fun showRing(kind: CarouselView.Ring, keep: ComponentName? = null) {
+        resetSearch()
+        val list = if (kind == CarouselView.Ring.ALL) slots.allApps() else slots.keyed
+        view.setRing(list, kind, list.indexOfFirst { it.component == keep }.coerceAtLeast(0))
+        view.mode = CarouselView.Mode.MENU
+    }
+
+    private fun showIdle() {
+        resetSearch()
+        if (pickIndex >= 0) { pickIndex = -1; view.picking = false }
+        if (pending != null) { closeSettings(save = false); return }
+        view.mode = CarouselView.Mode.IDLE
+        if (notifFocus != -1) { notifFocus = -1; refresh() }
+    }
+
+    // ---- torch ---------------------------------------------------------------------------
+
+    private var torchOn = false
+    private val torchCallback = object : CameraManager.TorchCallback() {
+        override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
+            if (cameraId == torchCameraId()) torchOn = enabled
+        }
+    }
+
+    private fun torchCameraId(): String? {
+        val cm = getSystemService(CameraManager::class.java) ?: return null
+        return cm.cameraIdList.firstOrNull {
+            cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        }
+    }
+
+    private fun toggleTorch() {
+        val cm = getSystemService(CameraManager::class.java) ?: return
+        val id = torchCameraId() ?: run { view.flash("No torch"); return }
+        try { cm.setTorchMode(id, !torchOn); torchOn = !torchOn } catch (e: Exception) {
+            view.flash("Torch unavailable")
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        // Home pressed while we're already home: back to idle.
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) showIdle()
+    }
+
+    private fun launch(app: AppEntry) {
+        try {
+            if (app.isTorch) { toggleTorch(); return }
+            if (app.role == Role.LAUNCHER) { openSettings(); return }
+            startActivity(slots.launchIntent(app))
+        } catch (e: ActivityNotFoundException) {
+            view.flash("Can't open ${app.label}")
+        } catch (e: SecurityException) {
+            view.flash("Can't open ${app.label}")
+        }
+    }
+
+    companion object {
+        private const val TAG = "TT990"
+        private const val REQ_SMS = 1
+        private const val REQ_RINGTONE = 2
+        private const val REQ_RESTORE = 3
+        private const val REQ_CONTACTS = 4
+        private const val KEY_BACKUP_URI = "backup_uri"
+    }
+}

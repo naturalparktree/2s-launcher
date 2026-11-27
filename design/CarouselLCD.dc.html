@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sidekick Carousel launcher, vintage LCD</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Silkscreen&display=swap">
+<style>
+body{margin:0}
+a{color:#B8B8C4}a:hover{color:#fff}
+</style>
+</helmet>
+<div style="width:840px;height:680px;box-sizing:border-box;padding:40px;background:#16161A;color:#fff;font-family:'Pixelify Sans',monospace;display:flex;flex-direction:column;gap:24px">
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <h1 style="margin:0;font-size:28px;font-weight:700">2c · Sidekick Carousel · Vintage LCD</h1>
+    <p style="margin:0;font-size:16px;color:#B8B8C4">Early-2000s backlit mono screen: 4 shades, dithering, side bars.</p>
+  </div>
+  <div style="display:flex;gap:40px">
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div style="width:360px;height:480px;box-sizing:border-box;border:10px solid #3A3550;border-radius:10px;overflow:hidden;position:relative;background:radial-gradient(ellipse at 50% 40%,#E8E5F3 0%,#D6D2E8 55%,#BDB7D6 100%);color:#2B2645;font-family:Silkscreen,monospace;display:flex;flex-direction:column;text-shadow:2px 2px 0 rgba(43,38,69,.16)">
+        <div style="display:flex;justify-content:center;padding:10px 0 0;font-size:16px">TT990</div>
+        <div style="flex-grow:1;display:flex;align-items:center;gap:10px;padding:0 10px">
+          <div style="display:flex;flex-direction:column;align-items:flex-start;gap:3px">
+            <span style="width:14px;height:6px;background:#2B2645"></span><span style="width:12px;height:6px;background:#2B2645"></span><span style="width:10px;height:6px;background:#2B2645"></span><span style="width:8px;height:6px;background:#2B2645"></span><span style="width:6px;height:6px;background:#ADA7CC"></span>
+            <svg width="14" height="14" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><path fill="#2B2645" d="M3 0h1v7h-1z M0 0h7v1h-7z M1 1h1v1h-1z M5 1h1v1h-1z"></path></svg>
+          </div>
+          <div style="flex-grow:1;display:flex;flex-direction:column;align-items:center;gap:6px">
+            <span style="font-family:'Pixelify Sans',monospace;font-size:84px;font-weight:700;line-height:1">4:06</span>
+            <span style="font-size:14px">Wed 25 Nov</span>
+            <span style="margin-top:10px;padding:4px 10px;font-size:13px;background:#2B2645;color:#DCD8EA;text-shadow:none">2 new texts</span>
+          </div>
+          <div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px">
+            <span style="width:6px;height:6px;background:#ADA7CC"></span><span style="width:8px;height:6px;background:#2B2645"></span><span style="width:10px;height:6px;background:#2B2645"></span><span style="width:12px;height:6px;background:#2B2645"></span><span style="width:14px;height:6px;background:#2B2645"></span>
+            <svg width="14" height="14" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true"><path fill="#2B2645" d="M2 0h3v1h1v6h-5v-6h1z"></path></svg>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:center;gap:12px;padding:0 0 14px">
+          <sc-for list="{{pins}}" as="p" hint-placeholder-count="4">
+            <span style="display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10px">
+              <span style="width:48px;height:48px;box-sizing:border-box;border:2px solid #2B2645;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#DCD8EA;box-shadow:3px 3px 0 #6F6896"><svg width="26" height="26" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path fill="#2B2645" d="{{p.d}}"></path><path fill="#DCD8EA" d="{{p.l}}"></path><path fill="#2B2645" d="{{p.k}}"></path></svg></span>{{p.name}}
+            </span>
+          </sc-for>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 10px 8px;font-size:13px">
+          <span>Menu</span><span style="padding:2px 10px;background:#2B2645;color:#DCD8EA;text-shadow:none">Jump</span><span>Names</span>
+        </div>
+        <div aria-hidden="true" style="position:absolute;inset:0;background-image:linear-gradient(rgba(43,38,69,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(43,38,69,.08) 1px,transparent 1px);background-size:3px 3px"></div>
+      </div>
+      <span style="font-size:15px;color:#B8B8C4">Idle · Nokia-style signal and battery side bars</span>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div style="width:360px;height:480px;box-sizing:border-box;border:10px solid #3A3550;border-radius:10px;overflow:hidden;position:relative;background:radial-gradient(ellipse at 50% 40%,#E8E5F3 0%,#D6D2E8 55%,#BDB7D6 100%);color:#2B2645;font-family:Silkscreen,monospace;display:flex;flex-direction:column;text-shadow:2px 2px 0 rgba(43,38,69,.16)">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px;background:#2B2645;color:#DCD8EA;font-size:12px;text-shadow:none">
+          <span>T</span><span>Nov 25 4:06pm</span>
+        </div>
+        <div style="flex-grow:1;position:relative">
+          <span style="position:absolute;left:142px;top:12px;font-family:'Pixelify Sans',monospace;font-size:26px;font-weight:700">Phone</span>
+          <sc-for list="{{ring}}" as="r" hint-placeholder-count="7">
+            <span style="{{r.pos}}"><svg width="{{r.icon}}" height="{{r.icon}}" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path fill="{{r.fg}}" d="{{r.d}}"></path><path fill="{{r.bg}}" d="{{r.l}}"></path><path fill="{{r.fg}}" d="{{r.k}}"></path></svg></span>
+          </sc-for>
+          <span style="position:absolute;left:140px;top:56px;width:180px;height:210px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border:2px solid #2B2645;background:repeating-conic-gradient(#ADA7CC 0 25%,#DCD8EA 0 50%) 0 0/4px 4px;box-shadow:4px 4px 0 #6F6896"><svg width="140" height="140" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path fill="#2B2645" d="M3 1h6v10h-6z"></path><path fill="#DCD8EA" d="M4 2h4v3h-4z M4 6h1v1h-1z M7 6h1v1h-1z M4 8h1v1h-1z M7 8h1v1h-1z"></path><path fill="#6F6896" d="M5 6h2v1h-2z M5 8h2v1h-2z M4 4h4v1h-4z"></path></svg></span>
+          <span style="position:absolute;right:10px;bottom:12px;display:flex;align-items:center;gap:8px;font-size:13px">Start dialing!<svg width="20" height="20" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><path fill="#2B2645" d="M1 1h2v2h-2z M5 1h2v2h-2z M9 1h2v2h-2z M1 5h2v2h-2z M5 5h2v2h-2z M9 5h2v2h-2z M1 9h2v2h-2z M5 9h2v2h-2z M9 9h2v2h-2z"></path></svg></span>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:4px 10px 8px;font-size:13px">
+          <span>Back</span><span style="padding:2px 10px;background:#2B2645;color:#DCD8EA;text-shadow:none">Open</span><span>Recent</span>
+        </div>
+        <div aria-hidden="true" style="position:absolute;inset:0;background-image:linear-gradient(rgba(43,38,69,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(43,38,69,.08) 1px,transparent 1px);background-size:3px 3px"></div>
+      </div>
+      <span style="font-size:15px;color:#B8B8C4">Menu · focused orb inverts, dithered art panel</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":840,"height":680}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const I = {
+      phone: ['M3 1h6v10h-6z','M4 2h4v3h-4z M4 6h1v1h-1z M7 6h1v1h-1z M4 8h1v1h-1z M7 8h1v1h-1z',''],
+      text: ['M1 3h10v1h-10z M1 9h10v1h-10z M1 3h1v7h-1z M10 3h1v7h-1z M2 4h1v1h-1z M3 5h1v1h-1z M4 6h1v1h-1z M5 7h2v1h-2z M7 6h1v1h-1z M8 5h1v1h-1z M9 4h1v1h-1z','',''],
+      contacts: ['M4 1h4v1h1v3h-1v1h-4v-1h-1v-3h1z M2 7h8v1h1v3h-10v-3h1z','M5 3h1v1h-1z M7 3h1v1h-1z',''],
+      camera: ['M4 2h4v1h3v8h-10v-8h3z','M5 4h2v1h1v2h-1v1h-2v-1h-1v-2h1z','M5 5h2v2h-2z'],
+      music: ['M5 1h6v2h-5v6h-1z M10 3h1v5h-1z M2 8h4v3h-4z M7 7h4v3h-4z','',''],
+      map: ['M4 1h4v1h1v1h1v4h-1v1h-1v1h-1v2h-2v-2h-1v-1h-1v-1h-1v-4h1v-1h1z','M5 3h2v2h-2z',''],
+      alarm: ['M4 1h4v1h2v2h1v4h-1v2h-2v1h-4v-1h-2v-2h-1v-4h1v-2h2z','M4 3h4v1h1v4h-1v1h-4v-1h-1v-4h1z','M6 4h1v3h-1z M7 6h1v1h-1z']
+    };
+    const pins = [['phone','Call'],['text','Text'],['music','Music'],['map','Maps']].map((p) => ({
+      name: p[1], d: I[p[0]][0], l: I[p[0]][1], k: I[p[0]][2] }));
+    const order = ['alarm','map','text','phone','contacts','camera','music'];
+    const ring = order.map((o, i) => {
+      const a = (i - 3) * 22 * Math.PI / 180; const f = i === 3;
+      const s = f ? 66 : 42; const x = -50 + 140 * Math.cos(a); const y = 180 + 140 * Math.sin(a);
+      return { d: I[o][0], l: I[o][1], k: I[o][2], icon: f ? 36 : 22,
+        fg: f ? '#DCD8EA' : '#2B2645', bg: f ? '#2B2645' : '#DCD8EA',
+        pos: 'position:absolute;left:' + Math.round(x - s / 2) + 'px;top:' + Math.round(y - s / 2) + 'px;width:' + s + 'px;height:' + s + 'px;box-sizing:border-box;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #2B2645;' + (f ? 'background:#2B2645;box-shadow:0 0 0 3px #DCD8EA,0 0 0 5px #2B2645' : 'background:#DCD8EA;box-shadow:2px 2px 0 #6F6896') };
+    });
+    return { pins, ring };
+  }
+}
+</script>
+</body>
+</html>
