@@ -16,6 +16,17 @@ interface CarouselTheme {
     /** Overlay drawn last over the whole screen (e.g. LCD pixel grid). Optional. */
     fun drawOverlay(c: Canvas, r: RectF) {}
 
+    /**
+     * Idle-screen scenery, drawn after the background and before the dock and clock (e.g. the
+     * Christmas sky, ground, trees and presents). [r] is the content area, [groundTop] the line
+     * just above the dock. [timeMs] drives animation; when [moving] is false, draw a still frame.
+     * Returns true if the scene is animated and wants another frame. Optional.
+     */
+    fun drawIdleScene(c: Canvas, r: RectF, groundTop: Float, timeMs: Long, moving: Boolean): Boolean = false
+
+    /** False hides the hint line under the idle clock card (e.g. when scenery sits there). */
+    val showIdleHint: Boolean get() = true
+
     /** [icons] are 7x7 status glyphs (ringer, Wi-Fi, Bluetooth, charging) shown after the logo. */
     fun drawStatusStrip(c: Canvas, r: RectF, carrier: String, dateTime: String, icons: List<PixelIcon>)
 

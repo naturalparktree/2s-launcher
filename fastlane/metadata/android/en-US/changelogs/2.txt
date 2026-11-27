@@ -1,3 +1,5 @@
+- Christmas theme: Santa flies by, snow falls, a present appears under the tree every 2 days in December. On automatically Dec 1 to Jan 6 (Settings > Christmas).
+- Settings > Animations turns moving scenery off.
 - Backups can now be protected with a password (AES-256). Leave it empty to save a plain file as before.
 - Settings show 4 rows per page, so the preview is bigger.
 - Key presses are no longer written to the system log.

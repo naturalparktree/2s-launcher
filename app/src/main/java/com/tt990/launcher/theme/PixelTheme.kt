@@ -12,12 +12,12 @@ import com.tt990.launcher.data.Role
 import kotlin.math.abs
 
 /** 2b Sidekick Carousel, Pixel. */
-class PixelTheme(fonts: Fonts) : PixelKit(fonts) {
+open class PixelTheme(fonts: Fonts) : PixelKit(fonts) {
 
     /** Current colour variation. */
     var pal: PixelPalette = PixelPalette.ALL[0]
 
-    fun colorFor(app: AppEntry): Int = when (app.role) {
+    open fun colorFor(app: AppEntry): Int = when (app.role) {
         Role.PHONE -> pal.apps[0]
         Role.TEXT -> pal.apps[1]
         Role.CONTACTS -> pal.apps[2]
@@ -35,7 +35,7 @@ class PixelTheme(fonts: Fonts) : PixelKit(fonts) {
     // ---- primitives ----------------------------------------------------------------------
 
     /** White (or [color]) rounded panel with a 2px ink border and a hard shadow. */
-    private fun panel(c: Canvas, r: RectF, radius: Float, shadow: Float, color: Int = pal.panel) {
+    protected fun panel(c: Canvas, r: RectF, radius: Float, shadow: Float, color: Int = pal.panel) {
         fill.color = pal.shadow
         if (shadow > 0) c.drawRoundRect(r.left + shadow, r.top + shadow, r.right + shadow, r.bottom + shadow, radius, radius, fill)
         fill.color = pal.ink; c.drawRoundRect(r, radius, radius, fill)
@@ -43,7 +43,7 @@ class PixelTheme(fonts: Fonts) : PixelKit(fonts) {
         c.drawRoundRect(r.left + 2, r.top + 2, r.right - 2, r.bottom - 2, radius - 2, radius - 2, fill)
     }
 
-    private fun drawIcon(c: Canvas, icon: PixelIcon, x: Float, y: Float, scale: Int, light: Int = Color.WHITE, dark: Int = pal.ink) =
+    protected fun drawIcon(c: Canvas, icon: PixelIcon, x: Float, y: Float, scale: Int, light: Int = Color.WHITE, dark: Int = pal.ink) =
         pixelIcon(c, icon, x, y, scale, dark, light)
 
     // ---- CarouselTheme -------------------------------------------------------------------

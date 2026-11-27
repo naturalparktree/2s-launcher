@@ -4,7 +4,7 @@ A home-screen launcher for keypad flip phones, in the style of 2000s phones. Mad
 
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/01_pixel_idle.png" width="160"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/11_gloss_notifications.png" width="160"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/04_lcd_menu.png" width="160"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/08_y2k_menu.png" width="160">
 
-- Four themes, each with its own palettes: **Pixel**, **Vintage LCD**, **Gloss** and **Y2K Desktop**.
+- Four themes, each with its own palettes: **Pixel**, **Vintage LCD**, **Gloss** and **Y2K Desktop**, plus a seasonal **Christmas** theme (Dec 1 to Jan 6).
 - Idle screen with a clock, date, signal and battery bars, unread texts and an optional notification list.
 - An app ring: every installed app A-Z, or only the apps on your keys.
 - Keys 1-9 open an app. Holding 1-9 calls a speed-dial contact.
@@ -54,6 +54,8 @@ Up/Down pick a row, Left/Right change it (with a live preview), OK saves, soft k
 | Keys | Which app is on keys 1-9 and the 3 shortcut keys |
 | Speed dial | Which contact holding 1-9 calls |
 | Backup | Save to `Download/2s-launcher-backup.json` (optional password), or Restore from it |
+| Christmas | Auto (Dec 1 to Jan 6), On or Off |
+| Animations | Moving scenery (Santa, snow) on or off |
 
 Default keys: 1 Contacts, 2 WhatsApp, 3 Music, 4 Torch, 5 Camera, 6 Maps, 7 Clock, 8 Calendar, 9 Settings. Shortcut keys: Phone, WhatsApp, Camera. A key shows as empty if its app isn't installed.
 

@@ -1,6 +1,6 @@
 <p>A home-screen launcher for keypad flip phones, in the style of 2000s phones. Made for the TTfone TT990 (320x480 screen). Everything works from the keys, no touch needed.</p>
 <ul>
-<li>Four themes with their own palettes: Pixel, Vintage LCD, Gloss and Y2K Desktop</li>
+<li>Four themes with their own palettes: Pixel, Vintage LCD, Gloss and Y2K Desktop, plus a seasonal Christmas theme with Santa, snow and a present countdown</li>
 <li>Idle screen with clock, date, signal and battery bars, unread texts and an optional notification list</li>
 <li>App ring with every installed app A-Z, or only the apps on your keys</li>
 <li>Keys 1-9 open an app, holding 1-9 calls a speed-dial contact</li>

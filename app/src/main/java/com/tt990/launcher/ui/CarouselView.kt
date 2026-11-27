@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.os.PowerManager
 import android.os.SystemClock
 import android.graphics.RectF
 import android.view.View
@@ -202,7 +203,7 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
         c.clipRect(screen)
         theme.drawBackground(c, screen)
         when (mode) {
-            Mode.IDLE -> drawIdle(c)
+            Mode.IDLE -> drawIdle(c, live = true)
             Mode.MENU -> drawMenu(c)
             Mode.SETTINGS -> drawSettings(c)
         }
@@ -215,13 +216,34 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
 
     private var notifFirst = 0
 
-    private fun drawIdle(c: Canvas) {
+    /** Settings > Animations. Off = themes draw still frames. */
+    var animations = true
+        set(v) { field = v; invalidate() }
+
+    /**
+     * True when idle scenery may move: Settings > Animations is on, system animations are on
+     * (Accessibility > Remove animations is off) and the screen is on. Otherwise a still frame is drawn.
+     */
+    private fun motionAllowed(): Boolean =
+        animations && ValueAnimator.areAnimatorsEnabled() &&
+            (context.getSystemService(PowerManager::class.java)?.isInteractive ?: true)
+
+    /** About 15 fps for idle scenery: smooth enough for pixel art, easy on the battery. */
+    private val sceneFrame = Runnable { if (mode == Mode.IDLE) invalidate() }
+
+    /** [live]: the real screen (may schedule animation frames); false for the settings preview. */
+    private fun drawIdle(c: Canvas, live: Boolean) {
         val st = idle
         val softTop = H - SOFT_H
-        theme.drawSoftKeys(c, RectF(0f, softTop, W, H), "Apps", if (st.notifFocus >= 0) "Open" else "Jump", "Keys")
 
         // Dock row: circles, 4px gap, 13px label line, 14px bottom padding.
         val dockTop = softTop - 14 - 13 - 4 - DOCK_CIRCLE
+        val moving = live && motionAllowed()
+        val animated = theme.drawIdleScene(c, RectF(0f, STATUS_H, W, softTop), dockTop - 10, SystemClock.uptimeMillis(), moving)
+        removeCallbacks(sceneFrame)
+        if (animated && moving && isShown) postDelayed(sceneFrame, 66)
+
+        theme.drawSoftKeys(c, RectF(0f, softTop, W, H), "Apps", if (st.notifFocus >= 0) "Open" else "Jump", "Keys")
         val n = st.dock.size.coerceAtMost(4)
         val pitch = if (n <= 3) 84f else DOCK_PITCH
         val x0 = W / 2 - (n - 1) * pitch / 2
@@ -246,7 +268,12 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
         val cw = theme.clockCardWidth(st.time, st.weekday, colRight - colLeft)
         val cl = Math.round(W / 2 - cw / 2).toFloat()
         theme.drawClockCard(c, RectF(cl, cardTop, cl + cw, cardTop + CARD_H), st.time, st.weekday)
-        theme.drawHint(c, W / 2, cardTop + CARD_H + 18 + 9.5f, st.hint)
+        if (theme.showIdleHint) theme.drawHint(c, W / 2, cardTop + CARD_H + 18 + 9.5f, st.hint)
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(sceneFrame)
+        super.onDetachedFromWindow()
     }
 
     /** Compact clock band at the top, notification list in the middle. */
@@ -311,7 +338,7 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
         val bmp = previewBmp ?: Bitmap.createBitmap(W.toInt(), H.toInt(), Bitmap.Config.ARGB_8888).also { previewBmp = it }
         val pc = Canvas(bmp)
         theme.drawBackground(pc, screen)
-        drawIdle(pc)
+        drawIdle(pc, live = false)
         theme.drawStatusStrip(pc, RectF(0f, 0f, W, STATUS_H), idle.carrier, idle.dateTime, idle.icons)
         theme.drawOverlay(pc, screen)
         val ptop = Math.round(top + 6).toFloat()

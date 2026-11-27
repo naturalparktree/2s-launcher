@@ -43,6 +43,7 @@ import com.tt990.launcher.theme.PixelIcons
 import com.tt990.launcher.theme.LcdPalette
 import com.tt990.launcher.theme.Y2kPalette
 import com.tt990.launcher.theme.Y2kTheme
+import com.tt990.launcher.theme.XmasTheme
 import com.tt990.launcher.data.Role
 import com.tt990.launcher.ui.CarouselView
 import com.tt990.launcher.ui.IdleState
@@ -71,7 +72,8 @@ class MainActivity : Activity() {
 
     /** [pals] holds the chosen palette of every theme, in [themes] order. */
     /** [tones]: key sound set, an index into KeySounds.NAMES (0 = Off). */
-    private data class Look(val theme: Int, val pals: List<Int>, val notif: Boolean, val tones: Int)
+    /** [xmas]: Christmas theme, 0 Auto (Dec 1 to Jan 6) / 1 On / 2 Off. [anim]: animated scenery on/off. */
+    private data class Look(val theme: Int, val pals: List<Int>, val notif: Boolean, val tones: Int, val xmas: Int = 0, val anim: Boolean = true)
 
     private lateinit var saved: Look
     /** Non-null while the settings screen is open: the look being previewed. */
@@ -86,11 +88,12 @@ class MainActivity : Activity() {
         }
         return Look(settings.getInt("theme", 0).coerceIn(0, themes.size - 1),
             themes.map { settings.getInt(it.key, 0) }, settings.getBoolean("notif_centre", true),
-            settings.getInt("key_tones", 1))
+            settings.getInt("key_tones", 1), settings.getInt("xmas", 0).coerceIn(0, 2),
+            settings.getBoolean("animations", true))
     }
 
     private fun saveLook(l: Look) {
-        val e = settings.edit().putInt("theme", l.theme).putBoolean("notif_centre", l.notif).putInt("key_tones", l.tones)
+        val e = settings.edit().putInt("theme", l.theme).putBoolean("notif_centre", l.notif).putInt("key_tones", l.tones).putInt("xmas", l.xmas).putBoolean("animations", l.anim)
         themes.forEachIndexed { i, t -> e.putInt(t.key, l.pals[i]) }
         e.apply()
         saved = l
@@ -98,8 +101,22 @@ class MainActivity : Activity() {
 
     private fun applyLook(l: Look) {
         themes.forEachIndexed { i, t -> t.setPal(Math.floorMod(l.pals[i], t.palettes.size)) }
-        view.theme = themes[l.theme].theme
+        view.theme = activeTheme(l)
+        view.animations = l.anim
         view.invalidate()
+    }
+
+    private lateinit var xmasTheme: XmasTheme
+
+    /** The Christmas theme replaces the chosen one while it's on (Auto: Dec 1 to Jan 6). */
+    private fun xmasOn(l: Look) = when (l.xmas) { 1 -> true; 2 -> false; else -> XmasTheme.inSeason(XmasTheme.today()) }
+    private fun activeTheme(l: Look): CarouselTheme = if (xmasOn(l)) xmasTheme else themes[l.theme].theme
+
+    /** Debug builds: `adb shell am start -n <pkg>/com.tt990.launcher.MainActivity --es xmas_date 2026-12-24`. */
+    private fun readDebugDate(i: Intent?) {
+        if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE == 0) return
+        val d = i?.getStringExtra("xmas_date") ?: return
+        XmasTheme.dateOverride = try { java.time.LocalDate.parse(d) } catch (e: Exception) { null }
     }
 
     private fun paletteOf(l: Look) = Math.floorMod(l.pals[l.theme], themes[l.theme].palettes.size)
@@ -177,6 +194,8 @@ class MainActivity : Activity() {
             "Keys" to "Edit  >",
             "Speed dial" to "Edit  >",
             "Backup" to v(7, if (backupRestore) "Restore" else "Save"),
+            "Christmas" to v(8, XMAS_NAMES[l.xmas]),
+            "Animations" to v(9, if (l.anim) "On" else "Off"),
         )
     }
 
@@ -188,6 +207,8 @@ class MainActivity : Activity() {
             1 -> withPalette(l, paletteOf(l) + dir)
             2 -> l.copy(notif = !l.notif)
             3 -> l.copy(tones = Math.floorMod(l.tones + dir, com.tt990.launcher.data.KeySounds.NAMES.size))
+            8 -> l.copy(xmas = Math.floorMod(l.xmas + dir, XMAS_NAMES.size))
+            9 -> l.copy(anim = !l.anim)
             else -> return
         }
         applyLook(look); updateSettingRows(); refresh()
@@ -808,6 +829,8 @@ class MainActivity : Activity() {
         val lcd = LcdTheme(fonts)
         val gloss = GlossTheme(fonts)
         val y2k = Y2kTheme(fonts)
+        xmasTheme = XmasTheme(fonts)
+        readDebugDate(intent)
         themes = listOf(
             ThemeSlot("Pixel", "pal_pixel", pixel, PixelPalette.ALL.map { it.name }) { pixel.pal = PixelPalette.ALL[it] },
             ThemeSlot("LCD", "pal_lcd", lcd, LcdPalette.ALL.map { it.name }) { lcd.pal = LcdPalette.ALL[it] },
@@ -940,6 +963,8 @@ class MainActivity : Activity() {
     }
 
     private fun refresh() {
+        // Auto Christmas switches on/off at midnight.
+        if (view.mode != CarouselView.Mode.SETTINGS) activeTheme(look).let { if (view.theme !== it) view.theme = it }
         val now = Date()
         val is24 = DateFormat.is24HourFormat(this)
         val loc = Locale.getDefault()
@@ -1092,6 +1117,7 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        readDebugDate(intent); refresh()
         // Home pressed while we're already home: back to idle.
         if (intent.hasCategory(Intent.CATEGORY_HOME)) showIdle()
     }
@@ -1115,5 +1141,6 @@ class MainActivity : Activity() {
         private const val REQ_RESTORE = 3
         private const val REQ_CONTACTS = 4
         private const val KEY_BACKUP_URI = "backup_uri"
+        private val XMAS_NAMES = listOf("Auto", "On", "Off")
     }
 }
