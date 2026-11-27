@@ -57,6 +57,7 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
         const val DOCK_CIRCLE = 52f
         const val DOCK_PITCH = 66f
         const val CARD_H = 128f
+        const val SETTINGS_PER_PAGE = 4
 
         // Menu ring: centre off-screen to the left, 22 degrees between items.
         const val RING_CX = -50f
@@ -285,11 +286,20 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
             return
         }
         theme.drawSoftKeys(c, RectF(0f, softTop, W, H), "Cancel", "Save", "")
-        val rowH = if (settingRows.size > 5) 28f else 32f
+        // Pages of SETTINGS_PER_PAGE rows; the page follows the selection, so the preview stays big.
+        val rowH = 32f
+        val pages = (settingRows.size + SETTINGS_PER_PAGE - 1) / SETTINGS_PER_PAGE
+        val first = (settingSel / SETTINGS_PER_PAGE) * SETTINGS_PER_PAGE
         var top = STATUS_H + 8
-        settingRows.forEachIndexed { i, (label, value) ->
+        for (i in first until minOf(first + SETTINGS_PER_PAGE, settingRows.size)) {
+            val (label, value) = settingRows[i]
             theme.drawSettingRow(c, RectF(10f, top, W - 14, top + rowH - 4), label, value, i == settingSel)
             top += rowH + 2
+        }
+        top = STATUS_H + 8 + SETTINGS_PER_PAGE * (rowH + 2)
+        if (pages > 1) {
+            theme.drawHint(c, W / 2, top + 7, "Page ${first / SETTINGS_PER_PAGE + 1}/$pages")
+            top += 20
         }
 
         // Preview: render the idle screen off-screen with the pending look, then draw it at half size.
