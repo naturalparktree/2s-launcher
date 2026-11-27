@@ -106,6 +106,9 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
     /** Centre soft-key label on sub pages ("Pick", or "OK" on the password page). */
     var settingsOk = "Pick"
         set(v) { field = v; invalidate() }
+    /** Helper lines under the rows on a sub page (the password page); empty = none. */
+    var settingsHelp: List<String> = emptyList()
+        set(v) { field = v; invalidate() }
     /** True when the ring is used to pick an app for a key. */
     var picking = false
         set(v) { field = v; invalidate() }
@@ -283,6 +286,8 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
                 theme.drawSettingRow(c, RectF(10f, top, W - 14, top + 28), label, value, i == settingSel)
                 top += 33
             }
+            var y = top + 18
+            for (line in settingsHelp) { theme.drawHint(c, W / 2, y, line); y += 24 }
             return
         }
         theme.drawSoftKeys(c, RectF(0f, softTop, W, H), "Cancel", "Save", "")

@@ -20,8 +20,8 @@ android {
         minSdk = 34
         targetSdk = 34
         // Raise versionCode by 1 for every release.
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     signingConfigs {

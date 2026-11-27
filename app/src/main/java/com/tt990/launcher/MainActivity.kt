@@ -145,7 +145,7 @@ class MainActivity : Activity() {
         page = p
         view.settingsKeysPage = p != Page.MAIN
         view.settingsOk = if (p == Page.PASS) "OK" else "Pick"
-        if (p != Page.PASS) clearPass()
+        if (p != Page.PASS) { clearPass(); view.settingsHelp = emptyList() }
         view.settingSel = sel
         updateSettingRows()
     }
@@ -624,12 +624,19 @@ class MainActivity : Activity() {
             return masked + if (sel) "_" else ""
         }
         val save = passRestore == null
+        view.settingsHelp = if (save) listOf(
+            "Type like a text message",
+            "Left key deletes",
+            "Star key changes case",
+            "Leave empty for no password",
+        ) else listOf(
+            "Password of this backup",
+            "Left key deletes",
+            "Star key changes case",
+        )
         return buildList {
             add("Password" to field(0))
-            if (save) add("Repeat" to field(1))
-            add("Delete" to "Left")
-            add("Case" to "*")
-            if (save) add("No password" to "plain file")
+            if (save) add("Repeat password" to field(1))
         }
     }
 
