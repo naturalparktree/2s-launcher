@@ -2,7 +2,7 @@
 
 2s launcher has four themes, each with its own colour palettes, plus a Christmas theme for the holidays. All screenshots are from a TTfone TT990 (320x480).
 
-**Changing the look:** press `#` for Settings, then change **Theme** and **Palette** with Left/Right while the preview updates. On the home screen, `*` jumps straight to the next palette of the current theme.
+**Changing the look:** press `#` for Settings, then change **Theme** and **Palette** with Left/Right while the preview updates. On the home screen, `*` jumps straight to the next palette of the current theme. Each theme also shows its **app ring**: every app in a carousel on the left, the selected one large on the right.
 
 <table>
   <tr>
@@ -30,6 +30,10 @@ A chunky pixel-art handset: bold outlines, hard drop shadows and pastel app circ
   </tr>
 </table>
 
+**App ring**
+
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/02_pixel_menu.png" width="150" alt="Pixel app ring">
+
 ## Vintage LCD
 
 An old monochrome phone screen: only four shades, a backlight glow, a faint pixel grid and a little "ghosting" behind the text. Shading is dithered, never a gradient. 5 palettes.
@@ -43,6 +47,10 @@ An old monochrome phone screen: only four shades, a backlight glow, a faint pixe
     <td align="center"><img src="docs/themes/lcd-grey.png" width="150" alt="Vintage LCD, Grey"><br><sub>Grey</sub></td>
   </tr>
 </table>
+
+**App ring**
+
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/04_lcd_menu.png" width="150" alt="Vintage LCD app ring">
 
 ## Gloss
 
@@ -58,6 +66,10 @@ Early-2000s candy gel: shiny gradient bars, silver soft-key strips and glassy ap
   </tr>
 </table>
 
+**App ring**
+
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/06_gloss_menu.png" width="150" alt="Gloss app ring">
+
 ## Y2K Desktop
 
 A Windows-98-style desktop: grey bevelled buttons, a "Welcome back" window with a starfield and glitter clock, and glossy hearts floating by. 4 palettes.
@@ -70,6 +82,10 @@ A Windows-98-style desktop: grey bevelled buttons, a "Welcome back" window with 
     <td align="center"><img src="docs/themes/y2k-mint-and-lilac.png" width="150" alt="Y2K Desktop, Mint & Lilac"><br><sub>Mint &amp; Lilac</sub></td>
   </tr>
 </table>
+
+**App ring**
+
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/08_y2k_menu.png" width="150" alt="Y2K Desktop app ring">
 
 ## Christmas
 
