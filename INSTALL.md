@@ -86,8 +86,23 @@ To remove 2s launcher completely, uninstall it after switching back: Settings > 
 
 ## Something doesn't work
 
-- **Notifications stopped showing:** turn Notification access for 2s launcher off and on again (step 5).
+- **Notifications stopped showing:** turn Notification access for 2s launcher off and on again (step 5). If they keep going missing, see the next section.
 - **A key shows as empty:** its app isn't installed. Pick another one in Settings (`#`) > Keys.
 - **Speed dial finds no contacts:** contacts must be in the phone's shared contacts, not only in an app's private storage.
+
+### Notifications go missing (MediaTek phones, including the TT990)
+
+The TT990 has a MediaTek feature called **DuraSpeed**. About 5 minutes after the screen turns off, it force-stops apps running in the background, and that includes the launcher. A force-stopped app gets no notifications until it's opened again, so the notification centre misses them. It can also stop your messaging apps (Signal, WhatsApp...), which then miss messages themselves.
+
+The DuraSpeed screen in Settings doesn't help: on the TT990 its main switch and app switches don't stay saved. Use a computer with adb instead (see step 5):
+
+```
+adb shell dumpsys duraspeed addwhitelist io.github.naturalparktree.twos
+adb shell dumpsys duraspeed screenoffclean false
+```
+
+The first line tells DuraSpeed to leave 2s launcher alone. Add your messaging apps' package names to the same line, for example `org.thoughtcrime.securesms` (Signal) and `com.whatsapp` (WhatsApp). The second line stops the clean-up after the screen turns off.
+
+To check, run `adb shell dumpsys duraspeed config`: `PlatformWhitelist` should list your apps and `ScreenOffClean` should be `false`. These settings may reset when the phone restarts, so check again after a restart and repeat the commands if needed.
 
 Problems and ideas: [open an issue](https://github.com/naturalparktree/2s-launcher/issues).

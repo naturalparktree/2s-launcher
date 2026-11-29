@@ -79,4 +79,10 @@ object PixelIcons {
 
     val antenna = PixelIcon(7, "M3 0h1v7h-1z M0 0h7v1h-7z M1 1h1v1h-1z M5 1h1v1h-1z")
     val battery = PixelIcon(7, "M2 0h3v1h1v6h-5v-6h1z")
+
+    /** Status-strip battery: the outline with 0-4 filled rows (1-25% = 1 row ... 76-100% = 4). */
+    private val batteryLevels = (0..4).map { n ->
+        PixelIcon(7, "M2 0h3v1h1v6h-5v-6h1z", if (n < 4) "M2 2h3v${4 - n}h-3z" else "")
+    }
+    fun batteryLevel(pct: Int) = batteryLevels[((pct + 24) / 25).coerceIn(0, 4)]
 }

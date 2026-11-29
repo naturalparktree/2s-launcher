@@ -27,6 +27,8 @@ class PhoneStatus(private val ctx: Context, private val onChange: () -> Unit) {
     var signalBars = 0; private set
     /** 0..5 bars. */
     var batteryBars = 0; private set
+    /** Battery level, 0-100. */
+    var batteryPct = 0; private set
     var charging = false; private set
     var carrier = ""; private set
     var unreadTexts = 0; private set
@@ -108,6 +110,7 @@ class PhoneStatus(private val ctx: Context, private val onChange: () -> Unit) {
         val level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
         val scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
         val pct = if (level < 0) 0 else level * 100 / scale
+        batteryPct = pct.coerceIn(0, 100)
         batteryBars = ((pct + 19) / 20).coerceIn(0, 5)
         val st = i.getIntExtra(BatteryManager.EXTRA_STATUS, 0)
         charging = st == BatteryManager.BATTERY_STATUS_CHARGING

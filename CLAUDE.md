@@ -67,13 +67,13 @@ Decided with the user (overrides the mockup labels):
 
 **Ringer:** `0` on idle cycles Ring/Vibrate/Silent (Silent needs DND access, granted via adb); glyph in the status strip. Settings row "Ringtone" opens the system picker; writes the default ringtone (WRITE_SETTINGS via appops).
 
-**Key assignments:** Settings > Keys lists Key 1-9 and Shortcut 1-3; OK opens the ring as a picker (all apps + Torch + "(empty)"; shortcut keys: real apps only). Pending until Save. Tokens in prefs `slots`: `slots_v3` (9) and `dock_v2` (3): `role:NAME`, a flattened component, or "". Saving writes `first/second/third_shortcut` (needs WRITE_SECURE_SETTINGS, granted via adb).
+**Key assignments:** Settings > Keys lists Key 1-9 and Shortcut 1-3; OK opens the ring as a picker (all apps + Torch + "(empty)"; shortcut keys: real apps only). Each pick is saved straight away (page 2 OK opens rows, so waiting for Save lost changes). Tokens in prefs `slots`: `slots_v3` (9) and `dock_v2` (3): `role:NAME`, a flattened component, or "". Saving writes `first/second/third_shortcut` (needs WRITE_SECURE_SETTINGS, granted via adb).
 
-**Speed dial:** hold 1-9 calls a contact (ACTION_CALL, or ACTION_DIAL without CALL_PHONE). Short presses act on key up. Settings > Speed dial picks from Contacts (READ_CONTACTS) in the ring. Prefs `speeddial`: `d1`..`d9` = "name\tnumber". Empty by default.
+**Speed dial:** hold 1-9 calls a contact (ACTION_CALL, or ACTION_DIAL without CALL_PHONE). Short presses act on key up. Settings > Speed dial picks from Contacts (READ_CONTACTS) in the ring; saved straight away. Only contacts in the system provider show (not Fossify's private "Phone storage (not visible by other apps)"). Prefs `speeddial`: `d1`..`d9` = "name\tnumber". Empty by default.
 
 **Type to find:** in the All ring (and pickers) multi-tap letters (5 = J, 5 5 = K, 1 s to commit, 0 = space) jump to the first name starting with the typed text, then any word.
 
-**Status strip:** ringer, Wi-Fi (ACCESS_NETWORK_STATE callback), Bluetooth on, charging (plugged).
+**Status strip:** ringer, Wi-Fi (ACCESS_NETWORK_STATE callback), Bluetooth on, charging (plugged), battery (`PixelIcons.batteryLevel`, 4 fill steps). Settings row "Battery %" (pref `battery_pct`, default off) puts the percentage before the date.
 
 **Key tones:** pref `settings/key_tones` = index into `KeySounds.NAMES` (Off, Keypad, Beep, Chiptune, Bubble, Click). `data/KeySounds.kt` synthesises every key sound (18 keys per set) into cache WAVs and plays them with SoundPool (sonification usage = system volume). Keypad = DTMF incl. A-D on the D-pad. Skipped unless ringer is Normal. Settings row 3; changing it plays the OK sound.
 

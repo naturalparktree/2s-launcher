@@ -73,7 +73,8 @@ class MainActivity : Activity() {
     /** [pals] holds the chosen palette of every theme, in [themes] order. */
     /** [tones]: key sound set, an index into KeySounds.NAMES (0 = Off). */
     /** [xmas]: Christmas theme, 0 Auto (Dec 1 to Jan 6) / 1 On / 2 Off. [anim]: animated scenery on/off. */
-    private data class Look(val theme: Int, val pals: List<Int>, val notif: Boolean, val tones: Int, val xmas: Int = 0, val anim: Boolean = true)
+    /** [batPct]: battery percentage next to the date in the status strip. */
+    private data class Look(val theme: Int, val pals: List<Int>, val notif: Boolean, val tones: Int, val xmas: Int = 0, val anim: Boolean = true, val batPct: Boolean = false)
 
     private lateinit var saved: Look
     /** Non-null while the settings screen is open: the look being previewed. */
@@ -89,11 +90,11 @@ class MainActivity : Activity() {
         return Look(settings.getInt("theme", 0).coerceIn(0, themes.size - 1),
             themes.map { settings.getInt(it.key, 0) }, settings.getBoolean("notif_centre", true),
             settings.getInt("key_tones", 1), settings.getInt("xmas", 0).coerceIn(0, 2),
-            settings.getBoolean("animations", true))
+            settings.getBoolean("animations", true), settings.getBoolean("battery_pct", false))
     }
 
     private fun saveLook(l: Look) {
-        val e = settings.edit().putInt("theme", l.theme).putBoolean("notif_centre", l.notif).putInt("key_tones", l.tones).putInt("xmas", l.xmas).putBoolean("animations", l.anim)
+        val e = settings.edit().putInt("theme", l.theme).putBoolean("notif_centre", l.notif).putInt("key_tones", l.tones).putInt("xmas", l.xmas).putBoolean("animations", l.anim).putBoolean("battery_pct", l.batPct)
         themes.forEachIndexed { i, t -> e.putInt(t.key, l.pals[i]) }
         e.apply()
         saved = l
@@ -135,7 +136,8 @@ class MainActivity : Activity() {
     // ---- settings screen -----------------------------------------------------------------
     // Main page: Theme / Palette / Notifications / Ringtone / Keys / Speed dial / Backup.
     // Sub pages: Keys (1-9 + 3 shortcut keys), Speed dial (hold 1-9).
-    // Everything is pending until Save; Cancel restores the saved state.
+    // Look rows are pending until Save; Cancel restores them. Key, speed-dial, ringtone and
+    // backup changes are saved straight away.
 
     private enum class Page { MAIN, KEYS, DIAL, PASS }
     private var page = Page.MAIN
@@ -196,6 +198,7 @@ class MainActivity : Activity() {
             "Backup" to v(7, if (backupRestore) "Restore" else "Save"),
             "Christmas" to v(8, XMAS_NAMES[l.xmas]),
             "Animations" to v(9, if (l.anim) "On" else "Off"),
+            "Battery %" to v(10, if (l.batPct) "On" else "Off"),
         )
     }
 
@@ -209,6 +212,7 @@ class MainActivity : Activity() {
             3 -> l.copy(tones = Math.floorMod(l.tones + dir, com.tt990.launcher.data.KeySounds.NAMES.size))
             8 -> l.copy(xmas = Math.floorMod(l.xmas + dir, XMAS_NAMES.size))
             9 -> l.copy(anim = !l.anim)
+            10 -> l.copy(batPct = !l.batPct)
             else -> return
         }
         applyLook(look); updateSettingRows(); refresh()
@@ -312,13 +316,21 @@ class MainActivity : Activity() {
 
     private fun closePicker(pick: AppEntry?) {
         val i = pickIndex
+        // A pick is saved straight away (like Ringtone and Backup): on page 2 OK opens a row
+        // instead of saving, so waiting for Save lost speed-dial and key changes.
+        var note: String? = null
         if (pick != null && i >= 0) {
             if (i >= 100) {
                 pendingDial!![i - 100] = if (isNone(pick)) "" else pick.label + "\t" + pick.component.className
+                saveDial(pendingDial!!)
             } else {
                 val token = if (isNone(pick)) "" else slots.tokenFor(pick)
                 if (i < 9) pendingSlots!![i] = token else pendingDock!![i - 9] = token
+                val dockChanged = pendingDock != slots.dockTokens
+                slots.save(pendingSlots!!, pendingDock!!)
+                if (dockChanged && !writeShortcutKeys()) note = "Shortcut keys need adb"
             }
+            note = note ?: "Saved"
         }
         pickIndex = -1
         resetSearch()
@@ -327,6 +339,7 @@ class MainActivity : Activity() {
         view.settingsKeysPage = true
         updateSettingRows()
         refresh()
+        note?.let { view.flash(it) }
     }
 
     /** Keys while picking. Returns true if used. */
@@ -960,6 +973,7 @@ class MainActivity : Activity() {
         if (status.wifi) add(PixelIcons.wifi)
         if (status.bluetooth) add(PixelIcons.bluetooth)
         if (status.plugged) add(PixelIcons.bolt)
+        add(PixelIcons.batteryLevel(status.batteryPct))
     }
 
     private fun refresh() {
@@ -970,7 +984,8 @@ class MainActivity : Activity() {
         val loc = Locale.getDefault()
         val time = DateFormat.format(if (is24) "H:mm" else "h:mm", now).toString()
         val ampm = DateFormat.format("a", now).toString().lowercase(loc)
-        val dateTime = DateFormat.format("MMM d, ", now).toString() + time + (if (is24) "" else " $ampm")
+        val dateTime = (if (look.batPct) "${status.batteryPct}%  " else "") +
+            DateFormat.format("MMM d, ", now).toString() + time + (if (is24) "" else " $ampm")
         val weekday = DateFormat.format("EEEE", now).toString()
         val unread = status.unreadTexts
         val hint = when {
