@@ -93,6 +93,10 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 The debug build installs as a separate app (`io.github.naturalparktree.twos.debug`). For a signed release build, see [RELEASE.md](RELEASE.md).
 
+## How it was made
+
+2s launcher was designed and directed by naturalparktree and largely coded with an AI assistant (Claude, by Anthropic). Every change was tested by hand on a real TT990 before release, and all the code is open for review.
+
 ## License
 
 GPL-3.0, see [LICENSE](LICENSE). Copyright 2026 naturalparktree.

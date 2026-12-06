@@ -10,3 +10,4 @@
 </ul>
 <p>No internet permission, no ads, no tracking. Call and End keys are never intercepted.</p>
 <p>Some extras (notifications on the home screen, Silent mode, ringtone, TT990 shortcut keys) need a one-time permission grant with adb. See the README for the commands.</p>
+<p>Designed and directed by naturalparktree, largely coded with an AI assistant (Claude, by Anthropic). Every change is tested by hand on a real TT990, and all the code is open for review.</p>
