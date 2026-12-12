@@ -1,0 +1,4 @@
+- Now also runs on touch phones with a tall screen, like the Pixel 8a: touch keypad, swipe up for all apps, search with the phone's keyboard.
+- Favorites: a ring of the apps you pick (Settings > Favorites). Set it on the right soft key (Settings > Keys > Right key); on touch phones it's always there.
+- Fix: rings with only a few apps hid some of them.
+- Fix: picking Silent without Do Not Disturb access closed the launcher.
