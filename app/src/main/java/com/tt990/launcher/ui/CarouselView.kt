@@ -131,9 +131,6 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
         const val PAD_PITCH_X = 104f
         const val PAD_ROW_H = 88f
         const val PAD_CIRCLE = 56f
-        const val TYPE_ROW_H = 66f
-        const val TYPE_CIRCLE = 44f
-        val SEARCH_LETTERS = listOf("", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ", "Del", "Space", "Clear")
         private const val HIT_PAGE = 30_000
         private const val HIT_NOTIF = 10_000
         private const val HIT_ROW = 20_000
@@ -155,10 +152,13 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
     private val PANEL_LEFT get() = d.panelLeft
     private val PANEL_W get() = d.panelW
 
+    /** Set by the activity on tall phones, so the tall layout stays while the keyboard takes half the screen. */
+    var forceTall = false
+
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         d = when {
-            h >= w * 1.8f && w >= Dims.TALL_W -> Dims.tall(Math.floor(h / Math.floor(w / Dims.TALL_W.toDouble())).toFloat())
+            (forceTall || h >= w * 1.8f) && w >= Dims.TALL_W -> Dims.tall(Math.floor(h / Math.floor(w / Dims.TALL_W.toDouble())).toFloat())
             w >= Dims.LARGE.w && h >= Dims.LARGE.h -> Dims.LARGE
             else -> Dims.COMPACT
         }
@@ -316,34 +316,82 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
     /** Settings: previous (-1) or next (+1) page, from the page arrows or a vertical swipe. */
     var onPage: ((dir: Int) -> Unit)? = null
 
-    /**
-     * Touch typing pad (1-9, *, 0, #) at the bottom of the app ring (toggled with "Find") and of the
-     * password page. [typeLetters] are the small labels under each key, in that order.
-     */
+    /** Touch phones: the "Find" / "Hide" label on the ring's left soft key (the system keyboard is up). */
     var typing = false
         set(v) { field = v; invalidate() }
-    var typeLetters: List<String> = SEARCH_LETTERS
-        set(v) { field = v; invalidate() }
-    private val blankKey by lazy { AppEntry(android.content.ComponentName(context.packageName, "typekey"), "", null, null) }
 
-    /** Top of the typing pad (base px). */
-    private val typeTop get() = H - SOFT_H - 4 * TYPE_ROW_H - 6
+    /** Where the system keyboard's text goes (search in the ring, the backup password); null = no keyboard. */
+    interface ImeTarget {
+        fun onImeText(text: String)
+        fun onImeDone()
+    }
+    private var ime: ImeTarget? = null
+    private var imePassword = false
+    private val imeBuf = StringBuilder()
+    private var composeStart = -1
 
-    private fun drawTypePad(c: Canvas) {
-        val top = typeTop
-        theme.drawMenuBackground(c, RectF(0f, top - 4, W, H - SOFT_H))
-        val digits = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#")
-        val codes = listOf(8, 9, 10, 11, 12, 13, 14, 15, 16, android.view.KeyEvent.KEYCODE_STAR, 7, android.view.KeyEvent.KEYCODE_POUND)
-        for (i in 0 until 12) {
-            val cx = W / 2 + (i % 3 - 1) * PAD_PITCH_X
-            val rowTop = top + (i / 3) * TYPE_ROW_H
-            val cy = rowTop + TYPE_CIRCLE / 2
-            theme.drawAppCircle(c, cx, cy, TYPE_CIRCLE, blankKey, false)
-            theme.drawAppLabel(c, cx, cy - d.dockLabelH / 2, digits[i])
-            theme.drawAppLabel(c, cx, rowTop + TYPE_CIRCLE + d.dockGap, typeLetters.getOrElse(i) { "" })
-            hits += Hit(RectF(cx - PAD_PITCH_X / 2, rowTop - 3, cx + PAD_PITCH_X / 2, rowTop + TYPE_ROW_H - 3), codes[i])
+    /** Opens the system keyboard with [text] already typed. */
+    fun showKeyboard(text: String, password: Boolean, target: ImeTarget) {
+        ime = target; imePassword = password
+        imeBuf.setLength(0); imeBuf.append(text); composeStart = -1
+        isFocusable = true; isFocusableInTouchMode = true
+        requestFocus()
+        val imm = context.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
+        imm.restartInput(this)
+        imm.showSoftInput(this, 0)
+    }
+
+    fun hideKeyboard() {
+        if (ime == null) return
+        ime = null
+        imeBuf.setLength(0)
+        context.getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(windowToken, 0)
+    }
+
+    /** The keyboard went away by itself (its own hide key, or Back). */
+    fun keyboardClosed() { ime = null; imeBuf.setLength(0); typing = false }
+
+    override fun onCheckIsTextEditor() = ime != null
+
+    override fun onCreateInputConnection(out: android.view.inputmethod.EditorInfo): android.view.inputmethod.InputConnection? {
+        if (ime == null) return null
+        // No suggestions or autocorrect: each letter goes straight to the search.
+        out.inputType = android.text.InputType.TYPE_CLASS_TEXT or
+            if (imePassword) android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD else android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+        out.imeOptions = (if (imePassword) android.view.inputmethod.EditorInfo.IME_ACTION_DONE else android.view.inputmethod.EditorInfo.IME_ACTION_GO) or
+            android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI or android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN
+        out.initialSelStart = imeBuf.length; out.initialSelEnd = imeBuf.length
+        return object : android.view.inputmethod.BaseInputConnection(this, false) {
+            override fun commitText(text: CharSequence, pos: Int): Boolean { replaceCompose(text, false); return true }
+            override fun setComposingText(text: CharSequence, pos: Int): Boolean { replaceCompose(text, true); return true }
+            override fun finishComposingText(): Boolean { composeStart = -1; return true }
+            override fun deleteSurroundingText(before: Int, after: Int): Boolean {
+                composeStart = -1
+                imeBuf.setLength(imeBuf.length - before.coerceIn(0, imeBuf.length))
+                ime?.onImeText(imeBuf.toString())
+                return true
+            }
+            override fun sendKeyEvent(e: android.view.KeyEvent): Boolean {
+                if (e.action == android.view.KeyEvent.ACTION_DOWN) when (e.keyCode) {
+                    android.view.KeyEvent.KEYCODE_DEL -> deleteSurroundingText(1, 0)
+                    android.view.KeyEvent.KEYCODE_ENTER -> ime?.onImeDone()
+                    else -> e.unicodeChar.takeIf { it > 0 }?.let { commitText(it.toChar().toString(), 1) }
+                }
+                return true
+            }
+            override fun performEditorAction(action: Int): Boolean { ime?.onImeDone(); return true }
+            override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence = imeBuf.takeLast(n.coerceAtLeast(0))
+            override fun getTextAfterCursor(n: Int, flags: Int): CharSequence = ""
         }
     }
+
+    private fun replaceCompose(t: CharSequence, composing: Boolean) {
+        if (composeStart in 0..imeBuf.length) imeBuf.setLength(composeStart)
+        composeStart = if (composing) imeBuf.length else -1
+        imeBuf.append(t)
+        ime?.onImeText(imeBuf.toString())
+    }
+
 
     private class Hit(val r: RectF, val code: Int)
     private class RingHit(val x: Float, val y: Float, val radius: Float, val off: Float)
@@ -641,7 +689,6 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
             }
             var y = top + 18
             for (line in settingsHelp) { theme.drawHint(c, W / 2, y, line); y += 24 }
-            if (touch && typing) drawTypePad(c)
             return
         }
         theme.drawSoftKeys(c, RectF(0f, softTop, W, H), "", settingsMainOk, settingsMainBack)
@@ -685,14 +732,11 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
     private fun drawMenu(c: Canvas) {
         val softTop = H - SOFT_H
         addSoftHits(softTop)
-        val pad = touch && typing
-        theme.drawSoftKeys(c, RectF(0f, softTop, W, H), if (touch) (if (pad) "Hide" else "Find") else "", if (picking) "Pick" else "Open", "Back")
-        // With the typing pad up, the ring and panel move into the space above it.
-        val areaBottom = if (pad) typeTop - 4 else softTop
-        val shift = if (pad) (STATUS_H + areaBottom) / 2 - RING_CY else 0f
+        theme.drawSoftKeys(c, RectF(0f, softTop, W, H), if (touch) (if (typing) "Hide" else "Find") else "", if (picking) "Pick" else "Open", "Back")
+        val areaBottom = softTop
+        val shift = 0f
 
         theme.drawMenuBackground(c, RectF(0f, STATUS_H, W, softTop))
-        if (pad) drawTypePad(c)
         val n = ringApps.size
         if (n == 0) {
             theme.drawHint(c, W / 2, (STATUS_H + softTop) / 2, "No apps")

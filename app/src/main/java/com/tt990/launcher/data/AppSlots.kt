@@ -64,6 +64,10 @@ class AppSlots(private val ctx: Context) {
     /** Right soft key on the idle screen: a token like the keypad slots. "" (default) = nothing. */
     var rightToken: String = ""; private set
     var rightKey: AppEntry? = null; private set
+    /** Favorite apps (touch phones: the right soft key shows them as a ring). Tokens in order; none by default. */
+    var favTokens: List<String> = emptyList(); private set
+    /** Favorites that are installed, in order. */
+    val favorites: List<AppEntry> get() = favTokens.mapNotNull { entryFor(it) }
 
     private var launchable: Set<ComponentName> = emptySet()
     private var roles: Map<Role, ComponentName> = emptyMap()
@@ -85,6 +89,12 @@ class AppSlots(private val ctx: Context) {
         dock = dockTokens.mapNotNull { entryFor(it) }
         rightToken = prefs.getString(KEY_RIGHT, "") ?: ""
         rightKey = entryFor(rightToken)
+        favTokens = (prefs.getString(KEY_FAVS, "") ?: "").split(',').filter { it.isNotBlank() }
+    }
+
+    fun saveFavorites(tokens: List<String>) {
+        prefs.edit().putString(KEY_FAVS, tokens.filter { it.isNotBlank() }.joinToString(",")).apply()
+        load()
     }
 
     fun saveRight(token: String) {
@@ -206,6 +216,7 @@ class AppSlots(private val ctx: Context) {
         private const val KEY_SLOTS = "slots_v3"
         private const val KEY_DOCK = "dock_v2"
         private const val KEY_RIGHT = "right_key"
+        private const val KEY_FAVS = "favorites"
 
         /** Keys 1-9. */
         val DEFAULT_SLOTS = listOf(

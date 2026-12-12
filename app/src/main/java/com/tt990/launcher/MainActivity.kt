@@ -148,7 +148,7 @@ class MainActivity : Activity() {
     // Look rows are pending until Save; Cancel restores them. Key, speed-dial, ringtone and
     // backup changes are saved straight away.
 
-    private enum class Page { MAIN, KEYS, DIAL, PASS }
+    private enum class Page { MAIN, KEYS, DIAL, PASS, FAVS }
     private var page = Page.MAIN
 
     private var pendingSlots: MutableList<String>? = null
@@ -171,9 +171,10 @@ class MainActivity : Activity() {
 
     private fun setPage(p: Page, sel: Int) {
         page = p
-        // Touch phones: the password page types with the on-screen pad.
-        view.typing = p == Page.PASS
-        view.typeLetters = if (p == Page.PASS) PASS_LETTERS else CarouselView.SEARCH_LETTERS
+        // Touch phones: the password page types with the system keyboard.
+        if (tallScreen) {
+            if (p == Page.PASS) view.showKeyboard("", password = true, target = passTarget) else closeKeyboard()
+        }
         view.settingsKeysPage = p != Page.MAIN
         view.settingsOk = if (p == Page.PASS) "OK" else "Pick"
         view.settingsLeft = if (p == Page.PASS) "Delete" else ""
@@ -194,7 +195,8 @@ class MainActivity : Activity() {
     private val RIGHT_KEY = 12
 
     /** Keys page rows, as key-slot indices: Key 1-9, Right key, then Shortcut 1-3 if the phone has them. */
-    private val keyRows: List<Int> get() = (0 until 9) + RIGHT_KEY + (if (hasShortcutKeys) (9 until 12).toList() else emptyList())
+    private val keyRows: List<Int> get() = (0 until 9) + (if (tallScreen) emptyList() else listOf(RIGHT_KEY)) +
+        (if (hasShortcutKeys) (9 until 12).toList() else emptyList())   // touch phones: the right soft key shows Favorites
 
     private fun keyLabel(i: Int) = when {
         i < 9 -> "Key ${i + 1}"
@@ -219,11 +221,16 @@ class MainActivity : Activity() {
                 return
             }
             Page.PASS -> { view.settingRows = passRows(); return }
+            Page.FAVS -> {
+                view.settingRows = slots.favTokens.mapIndexed { i, t -> "Favorite ${i + 1}" to (slots.entryFor(t)?.label ?: "(not installed)") } +
+                    ("Add a favorite" to "+")
+                return
+            }
             Page.MAIN -> {}
         }
         val l = look
         // OK opens Ringtone / Keys / Speed dial / Backup, and saves on the other rows.
-        view.settingsMainOk = if (view.settingSel in 4..7 || view.settingSel == ROW_RESTART) "Edit" else "Save"
+        view.settingsMainOk = if (view.settingSel in 4..7 || view.settingSel >= ROW_RESTART) "Edit" else "Save"
         // Key, speed-dial and backup changes are saved straight away, so only look changes can be cancelled.
         view.settingsMainBack = if (pending != null && pending != saved) "Cancel" else "Back"
         fun v(i: Int, s: String) = if (view.settingSel == i) "<  $s  >" else s
@@ -241,7 +248,7 @@ class MainActivity : Activity() {
             "Battery %" to v(10, if (l.batPct) "On" else "Off"),
             // Opens Android's "Display over other apps" page; shows whether it's granted.
             "Update restart" to (if (android.provider.Settings.canDrawOverlays(this)) "On  >" else "Off  >"),
-        )
+        ) + (if (tallScreen) listOf("Favorites" to "Edit  >") else emptyList())   // touch phones: right soft key
     }
 
     private fun changeSetting(dir: Int) {
@@ -309,6 +316,8 @@ class MainActivity : Activity() {
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> when {
                 page == Page.KEYS -> openPicker(keyRows[view.settingSel])
                 page == Page.DIAL -> openDialPicker(view.settingSel)
+                page == Page.FAVS -> openFavPicker(view.settingSel)
+                view.settingSel == ROW_FAVS -> setPage(Page.FAVS, 0)
                 view.settingSel == 4 -> pickRingtone()
                 view.settingSel == 5 -> setPage(Page.KEYS, 0)
                 view.settingSel == 6 -> setPage(Page.DIAL, 0)
@@ -328,6 +337,7 @@ class MainActivity : Activity() {
             Page.KEYS -> setPage(Page.MAIN, 5)
             Page.DIAL -> setPage(Page.MAIN, 6)
             Page.PASS -> if (!passBusy) setPage(Page.MAIN, 7)
+            Page.FAVS -> setPage(Page.MAIN, ROW_FAVS)
             Page.MAIN -> closeSettings(save = false)
         }
     }
@@ -349,21 +359,38 @@ class MainActivity : Activity() {
         startPicker(list, list.indexOfFirst { it.component == current })
     }
 
+    /** Favorites page: pick the app for favorite [i] ([i] = the count adds one; "(empty)" removes it). */
+    private fun openFavPicker(i: Int) {
+        pickIndex = FAV_PICK + i
+        val torch = slots.entryFor("role:TORCH")!!
+        val list = (slots.allApps() + torch).sortedBy { it.label.lowercase() } + noneEntry()
+        val current = slots.favTokens.getOrNull(i)?.let { slots.entryFor(it)?.component }
+        startPicker(list, list.indexOfFirst { it.component == current })
+    }
+
     private fun startPicker(list: List<AppEntry>, sel: Int) {
         resetSearch()
-        view.typing = false
+        closeKeyboard()
         view.picking = true
         view.setRing(list, sel.coerceAtLeast(0))
         view.mode = CarouselView.Mode.MENU
     }
 
     private fun closePicker(pick: AppEntry?) {
-        view.typing = false
+        closeKeyboard()
         val i = pickIndex
         // A pick is saved straight away (like Ringtone and Backup): on page 2 OK opens a row
         // instead of saving, so waiting for Save lost speed-dial and key changes.
         var note: String? = null
-        if (pick != null && i >= 0) {
+        if (pick != null && i >= FAV_PICK) {
+            val favs = slots.favTokens.toMutableList()
+            val j = i - FAV_PICK
+            val token = if (isNone(pick)) "" else slots.tokenFor(pick)
+            if (j < favs.size) { if (token.isEmpty()) favs.removeAt(j) else favs[j] = token }
+            else if (token.isNotEmpty()) favs += token
+            slots.saveFavorites(favs)
+            note = "Saved"
+        } else if (pick != null && i >= 0) {
             if (i >= 100) {
                 pendingDial!![i - 100] = if (isNone(pick)) "" else pick.label + "\t" + pick.component.className
                 saveDial(pendingDial!!)
@@ -703,7 +730,9 @@ class MainActivity : Activity() {
             return masked + if (sel) "_" else ""
         }
         val save = passRestore == null
-        view.settingsHelp = if (save) listOf(
+        view.settingsHelp = if (tallScreen) {
+            if (save) listOf("Tap a field to type", "Leave empty for no password") else listOf("Password of this backup")
+        } else if (save) listOf(
             "Type like a text message",
             if (tallScreen) "Delete removes a letter" else "Left key deletes",
             if (tallScreen) "* changes case" else "Star key changes case",
@@ -931,8 +960,15 @@ class MainActivity : Activity() {
             window.setDecorFitsSystemWindows(false)
             val root = android.widget.FrameLayout(this)
             root.addView(view)
+            view.forceTall = true
             root.setOnApplyWindowInsetsListener { v, insets ->
-                v.setPadding(0, 0, 0, insets.getInsets(WindowInsets.Type.navigationBars()).bottom)
+                // Room for the navigation bar, or for the keyboard when it is up.
+                val nav = insets.getInsets(WindowInsets.Type.navigationBars()).bottom
+                val kb = insets.getInsets(WindowInsets.Type.ime()).bottom
+                v.setPadding(0, 0, 0, maxOf(nav, kb))
+                val shown = insets.isVisible(WindowInsets.Type.ime())
+                if (imeShown && !shown) view.keyboardClosed()
+                imeShown = shown
                 insets
             }
             setContentView(root)
@@ -958,7 +994,9 @@ class MainActivity : Activity() {
         hideSystemBars()
         if (view.mode == CarouselView.Mode.SETTINGS && page == Page.MAIN) updateSettingRows()   // e.g. back from the overlay page
         slots.load()
-        if (view.mode == CarouselView.Mode.MENU && pickIndex < 0) showRing(keep = view.selectedApp?.component)
+        if (view.mode == CarouselView.Mode.MENU && pickIndex < 0) {
+            if (favRing) showFavorites(keep = view.selectedApp?.component) else showRing(keep = view.selectedApp?.component)
+        }
         status.start()
         NotifStore.addListener(notifListener)
         NotifStore.ensureBound(this)
@@ -1051,6 +1089,8 @@ class MainActivity : Activity() {
         }
     }
 
+    private var imeShown = false
+
     /** Tall touch phones (Pixel): keep the navigation bar for the Home / Back gestures. */
     private val tallScreen by lazy { resources.displayMetrics.let { it.heightPixels >= it.widthPixels * 1.8f } }
 
@@ -1105,7 +1145,7 @@ class MainActivity : Activity() {
                 else (pendingSlots ?: slots.slotTokens).take(3).mapNotNull { slots.entryFor(it) },
             notifs = rows,
             notifFocus = notifFocus,
-            rightKey = slots.rightKey?.shortLabel ?: "",
+            rightKey = if (tallScreen) "Favorites" else slots.rightKey?.shortLabel ?: "",
             icons = statusIcons(),
             shortDate = DateFormat.format("EEE d", now).toString(),
             unread = unread,
@@ -1142,11 +1182,12 @@ class MainActivity : Activity() {
                 view.flash("No speed dial on ${code - KeyEvent.KEYCODE_0}")
             return
         }
-        // The app ring's typing pad: Find / Hide, multi-tap letters, * deletes, # clears.
-        if (view.mode == CarouselView.Mode.MENU) when (code) {
-            KeyEvent.KEYCODE_MENU -> { keyTone(code); view.typing = !view.typing; if (!view.typing) resetSearch(); return }
-            KeyEvent.KEYCODE_STAR -> { keyTone(code); typeDelete(); return }
-            KeyEvent.KEYCODE_POUND -> { keyTone(code); resetSearch(); return }
+        // The app ring's left soft key: Find opens the keyboard to search, Hide closes it.
+        if (view.mode == CarouselView.Mode.MENU && code == KeyEvent.KEYCODE_MENU) {
+            keyTone(code)
+            if (view.typing) { closeKeyboard(); resetSearch() }
+            else { view.typing = true; view.showKeyboard(typed, password = false, target = searchTarget) }
+            return
         }
         when {
             code == KeyEvent.KEYCODE_BACK -> { keyTone(code); rightSoft() }
@@ -1158,17 +1199,30 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Touch: removes the last typed letter in the ring search. */
-    private fun typeDelete() {
-        if (typed.isEmpty()) return
-        typed = typed.dropLast(1); tapKey = -1
-        if (typed.isEmpty()) { resetSearch(); return }
-        val i = findTyped(view.ringApps, typed)
-        view.search = typed.uppercase().replace(' ', '_') + if (i < 0) "?" else ""
-        if (i >= 0) view.select(i)
-        view.removeCallbacks(typedReset)
-        view.postDelayed(typedReset, 2500)
+    /** Keyboard search in the ring: the whole typed text, matched like the keypad search. Enter opens. */
+    private val searchTarget = object : CarouselView.ImeTarget {
+        override fun onImeText(text: String) {
+            typed = plain(text)
+            view.removeCallbacks(typedReset)
+            if (typed.isEmpty()) { view.search = ""; return }
+            val i = findTyped(view.ringApps, typed)
+            view.search = text.uppercase() + if (i < 0) "?" else ""
+            if (i >= 0) view.select(i)
+        }
+        override fun onImeDone() = touchKey(KeyEvent.KEYCODE_DPAD_CENTER, false)
     }
+
+    /** Keyboard on the password page: types into the selected field. Enter = OK. */
+    private val passTarget = object : CarouselView.ImeTarget {
+        override fun onImeText(text: String) {
+            val t = passText.getOrNull(view.settingSel) ?: return
+            t.setLength(0); t.append(text); passTapKey = -1
+            updateSettingRows()
+        }
+        override fun onImeDone() = passDone()
+    }
+
+    private fun closeKeyboard() { view.hideKeyboard(); view.typing = false }
 
     /** Settings by touch: the previous / next page of rows (the page arrows or a swipe). */
     private fun touchPage(dir: Int) {
@@ -1183,14 +1237,18 @@ class MainActivity : Activity() {
     /** A tap on a settings row selects it; a tap on the selected row changes it (left / right half) or opens it. */
     private fun touchRow(i: Int, x: Float) {
         if (view.mode != CarouselView.Mode.SETTINGS) return
-        if (page == Page.PASS) { view.settingSel = i; updateSettingRows(); return }   // pick a field; OK is the soft key
+        if (page == Page.PASS) {   // pick a field and type into it; OK is the soft key
+            view.settingSel = i; updateSettingRows()
+            passText.getOrNull(i)?.let { view.showKeyboard(it.toString(), password = true, target = passTarget) }
+            return
+        }
         if (view.settingSel != i) {
             keyTone(KeyEvent.KEYCODE_DPAD_DOWN)
             view.settingSel = i
             updateSettingRows()
             return
         }
-        val opens = page != Page.MAIN || i in 4..6 || i == ROW_RESTART
+        val opens = page != Page.MAIN || i in 4..6 || i >= ROW_RESTART
         val code = when {
             opens -> KeyEvent.KEYCODE_DPAD_CENTER
             // The value sits on the right as "< value >": its far end steps forward, the rest of it back.
@@ -1289,13 +1347,29 @@ class MainActivity : Activity() {
         else if (view.mode == CarouselView.Mode.SETTINGS) settingsBack()
         else if (view.mode == CarouselView.Mode.MENU) showIdle()
         else if (notifFocus != -1) { notifFocus = -1; refresh() }
+        else if (tallScreen) showFavorites()
         else slots.rightKey?.let(::launch)
+    }
+
+    /** True while the ring shows only the favorites (touch phones, right soft key). */
+    private var favRing = false
+
+    /** Touch phones: the favorite apps as a ring (Settings > Favorites). */
+    private fun showFavorites(keep: ComponentName? = null) {
+        val favs = slots.favorites
+        if (favs.isEmpty()) { view.flash("Add favorites in Settings"); return }
+        resetSearch()
+        closeKeyboard()
+        favRing = true
+        view.setRing(favs, favs.indexOfFirst { it.component == keep }.coerceAtLeast(0))
+        view.mode = CarouselView.Mode.MENU
     }
 
     /** The app ring (every app, A-Z). */
     private fun showRing(keep: ComponentName? = null) {
+        favRing = false
         resetSearch()
-        view.typing = false
+        closeKeyboard()
         val list = slots.allApps()
         view.setRing(list, list.indexOfFirst { it.component == keep }.coerceAtLeast(0))
         view.mode = CarouselView.Mode.MENU
@@ -1303,6 +1377,7 @@ class MainActivity : Activity() {
 
     private fun showIdle() {
         resetSearch()
+        closeKeyboard()
         if (pickIndex >= 0) { pickIndex = -1; view.picking = false }
         if (pending != null) { closeSettings(save = false); return }
         view.mode = CarouselView.Mode.IDLE
@@ -1357,12 +1432,14 @@ class MainActivity : Activity() {
         private const val REQ_SMS = 1
         /** Settings row "Update restart". */
         private const val ROW_RESTART = 11
+        /** Settings row "Favorites" (touch phones only, after Update restart). */
+        private const val ROW_FAVS = 12
+        /** pickIndex base for the favorites page. */
+        private const val FAV_PICK = 200
         private const val REQ_RINGTONE = 2
         private const val REQ_RESTORE = 3
         private const val REQ_CONTACTS = 4
         private const val KEY_BACKUP_URI = "backup_uri"
         private val XMAS_NAMES = listOf("Auto", "On", "Off")
-        /** Small labels under the typing pad keys on the password page (1-9, *, 0, #). */
-        private val PASS_LETTERS = listOf(".,?!", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ", "aA", "Space", "")
     }
 }
