@@ -211,7 +211,8 @@ class XmasTheme(fonts: Fonts) : PixelTheme(fonts) {
         val t = if (moving) timeMs else 0L
 
         // Moon, top right.
-        grid(c, MOON_SHAPE, r.right - 40, r.top + 14, 3) { if (it == 'y') MOON else null }
+        grid(c, MOON_SHAPE, r.right - sz(40f, 28f), r.top + sz(14f, 10f), sz(3, 2)) { if (it == 'y') MOON else null }
+        val sleighScale = sz(SLEIGH_SCALE, 2)
 
         // Santa: crosses left to right every CYCLE_MS, legs alternate every 180 ms, slight bob.
         // Still frame (no animations / screen off): parked at the left, as in the design.
@@ -221,11 +222,11 @@ class XmasTheme(fonts: Fonts) : PixelTheme(fonts) {
             frame = ((t / 180) % 2).toInt()
             bob = (sin(t / 1000.0 * 2 * PI * 1.2) * 2).roundToInt()
             sx = if (ph < FLY_MS) {
-                val span = r.width() + SLEIGH_W * SLEIGH_SCALE
-                -SLEIGH_W * SLEIGH_SCALE + span * ph / FLY_MS
+                val span = r.width() + SLEIGH_W * sleighScale
+                -SLEIGH_W * sleighScale + span * ph / FLY_MS
             } else Float.NaN
         } else { sx = 4f; frame = 0; bob = 0 }
-        if (!sx.isNaN()) grid(c, SLEIGH_FRAMES[frame], sx, r.top + 10 + bob, SLEIGH_SCALE) { SLEIGH_COLORS[it] }
+        if (!sx.isNaN()) grid(c, SLEIGH_FRAMES[frame], sx, r.top + sz(10f, 6f) + bob, sleighScale) { SLEIGH_COLORS[it] }
 
         // Falling snow over the sky (stops at the ground).
         val skyH = groundTop - r.top
@@ -243,37 +244,43 @@ class XmasTheme(fonts: Fonts) : PixelTheme(fonts) {
         // Ground: snow from groundTop to the soft keys, with a few soft mounds on top.
         crisp.color = SNOW
         c.drawRect(r.left, groundTop, r.right, r.bottom, crisp)
-        for ((mx, mw) in listOf(30 to 60, 120 to 90, 236 to 54)) c.drawRect(mx.toFloat(), groundTop - 2, (mx + mw).toFloat(), groundTop, crisp)
+        // Positions are on the 320 design; [k] maps them to a compact screen.
+        val k = r.width() / 320f
+        for ((mx, mw) in listOf(30 to 60, 120 to 90, 236 to 54)) c.drawRect(Math.round(mx * k).toFloat(), groundTop - 2, Math.round((mx + mw) * k).toFloat(), groundTop, crisp)
 
         // Small trees at the sides.
         val treeColors = { ch: Char -> when (ch) { 'g' -> GREEN; 'r' -> RED; 'o' -> YELLOW; 'y' -> YELLOW; 'b' -> TRUNK; else -> null } }
-        grid(c, SMALL_TREE, 11f, groundTop - SMALL_TREE.size * 4, 4, treeColors)
-        grid(c, SMALL_TREE, r.right - 40, groundTop - SMALL_TREE.size * 3, 3, treeColors)
+        val bigCell = sz(4, 3); val smallCell = sz(3, 2)
+        grid(c, SMALL_TREE, sz(11f, 6f), groundTop - SMALL_TREE.size * bigCell, bigCell, treeColors)
+        grid(c, SMALL_TREE, r.right - sz(40f, 26f), groundTop - SMALL_TREE.size * smallCell, smallCell, treeColors)
 
         // Present countdown: from Dec 1 a big tree with presents under it.
         val n = presentsOn(today)
         if (n > 0) {
             val eve = today.monthValue == 12 && today.dayOfMonth == 24
             val twinkle = eve && moving && (t / 400) % 2 == 1L
-            val cell = 5
-            grid(c, BIG_TREE, 134f - 15 * cell / 2f, groundTop - BIG_TREE.size * cell + 2, cell) { ch ->
+            val cell = sz(5, 4)
+            grid(c, BIG_TREE, Math.round(134f * k - 15 * cell / 2f).toFloat(), groundTop - BIG_TREE.size * cell + 2, cell) { ch ->
                 if (ch == 'y') (if (twinkle) WHITE else YELLOW) else treeColors(ch)
             }
-            for (p in PRESENTS.take(n)) drawPresent(c, p, groundTop + 4)
+            for (p in PRESENTS.take(n)) drawPresent(c, p, groundTop + sz(4f, 3f), k)
         }
         return true
     }
 
     /** A box with a 2px ink outline, a ribbon cross and a bow, standing on [base]. */
-    private fun drawPresent(c: Canvas, p: Present, base: Float) {
-        val l = (p.cx - p.w / 2).toFloat(); val rt = l + p.w
-        val top = base - p.h
+    private fun drawPresent(c: Canvas, p: Present, base: Float, k: Float) {
+        // Sizes scale with [k] but stay even, so the 4px ribbon stays centred.
+        val w = maxOf(10, Math.round(p.w * k / 2) * 2); val h = maxOf(8, Math.round(p.h * k / 2) * 2)
+        val cx = Math.round(p.cx * k)
+        val l = (cx - w / 2).toFloat(); val rt = l + w
+        val top = base - h
         crisp.color = pal.ink; c.drawRect(l, top, rt, base, crisp)
         crisp.color = p.box; c.drawRect(l + 2, top + 2, rt - 2, base - 2, crisp)
         crisp.color = p.ribbon
-        val mid = (p.cx - 2).toFloat()
+        val mid = (cx - 2).toFloat()
         c.drawRect(mid, top + 2, mid + 4, base - 2, crisp)
-        val band = Math.round(top + p.h * 0.4f).toFloat()
+        val band = Math.round(top + h * 0.4f).toFloat()
         c.drawRect(l + 2, band, rt - 2, band + 3, crisp)
         // Bow: two loops on the lid.
         crisp.color = pal.ink
@@ -291,50 +298,63 @@ class XmasTheme(fonts: Fonts) : PixelTheme(fonts) {
         val cy = r.top + (r.height() - 2) / 2f
         // Logo: green badge with the white spider.
         val by = Math.round(cy - 10).toFloat()
-        crisp.color = pal.ink; c.drawRect(r.left + 8, by, r.left + 28, by + 20, crisp)
-        crisp.color = GREEN; c.drawRect(r.left + 10, by + 2, r.left + 26, by + 18, crisp)
-        drawIcon(c, PixelIcons.spider, r.left + 11, by + 3, 2, light = GREEN, dark = WHITE)
-        icons.forEachIndexed { i, g -> drawIcon(c, g, r.left + 36 + i * 18, Math.round(cy - 7).toFloat(), 2, light = pal.strip, dark = WHITE) }
-        val p = font(fonts.pixelifyBold, 14f, WHITE).apply { textAlign = Paint.Align.RIGHT }
-        c.drawText(dateTime, r.right - 10, capBaseline(p, cy), p)
+        val bx = r.left + sz(8f, 4f)
+        crisp.color = pal.ink; c.drawRect(bx, by, bx + 20, by + 20, crisp)
+        crisp.color = GREEN; c.drawRect(bx + 2, by + 2, bx + 18, by + 18, crisp)
+        drawIcon(c, PixelIcons.spider, bx + 3, by + 3, 2, light = GREEN, dark = WHITE)
+        icons.forEachIndexed { i, g -> drawIcon(c, g, bx + sz(28f, 24f) + i * sz(18f, 16f), Math.round(cy - 7).toFloat(), 2, light = pal.strip, dark = WHITE) }
+        val p = font(fonts.silkscreen, sz(12f, 10f), WHITE).apply { textAlign = Paint.Align.RIGHT }
+        txt(c, dateTime, r.right - sz(10f, 6f), capBaseline(p, cy), p)
     }
 
     override fun drawSoftKeys(c: Canvas, r: RectF, left: String, center: String, right: String) {
         crisp.color = pal.softBar; c.drawRect(r, crisp)
         val cy = r.centerY()
-        val p = font(fonts.silkscreen, 13f, WHITE)
+        val p = font(fonts.silkscreen, sz(13f, 11f), WHITE)
         val base = capBaseline(p, cy)
-        c.drawText(left, r.left + 12, base, p)
+        val pad = sz(12f, 8f)
+        txt(c, left, r.left + pad, base, p)
         p.textAlign = Paint.Align.RIGHT
-        c.drawText(right, r.right - 12, base, p)
+        txt(c, right, r.right - pad, base, p)
         if (center.isNotEmpty()) {
             p.textAlign = Paint.Align.CENTER
-            val w = Math.round(p.measureText(center) + 24).toFloat()
-            val pill = RectF(Math.round(r.centerX() - w / 2).toFloat(), cy - 12, 0f, cy + 12)
+            val w = Math.round(p.measureText(center) + sz(24f, 16f)).toFloat()
+            val ph = sz(12f, 9f)
+            val pill = RectF(Math.round(r.centerX() - w / 2).toFloat(), cy - ph, 0f, cy + ph)
             pill.right = pill.left + w
             // Idle "Jump" is red with white text (2e idle); Open / Pick / Save are green with ink (2e menu).
             val jump = center == "Jump"
             crisp.color = WHITE; c.drawRect(pill, crisp)
             crisp.color = if (jump) RED else GREEN; c.drawRect(pill.left + 2, pill.top + 2, pill.right - 2, pill.bottom - 2, crisp)
             p.color = if (jump) WHITE else pal.ink
-            c.drawText(center, pill.centerX(), base, p)
+            txt(c, center, pill.centerX(), base, p)
         }
     }
 
     // ---- clock card: time + sleeps to Xmas, holly on the corner ------------------------
 
     override fun clockCardWidth(time: String, weekday: String, maxWidth: Float): Float {
-        val tw = digitsWidth(time, digitScale(time, maxWidth - 48, 7))
-        val sw = font(fonts.silkscreen, 12f, DARK_RED).measureText(countdown(today()).uppercase())
-        return minOf(maxWidth, Math.round(maxOf(tw.toFloat(), sw) + 48).toFloat())
+        val padX = sz(48f, 28f)
+        val tw = digitsWidth(time, digitScale(time, maxWidth - padX, sz(7, 6)))
+        val sw = font(fonts.silkscreen, sz(12f, 9f), DARK_RED).measureText(countdown(today()).uppercase())
+        return minOf(maxWidth, Math.round(maxOf(tw.toFloat(), sw) + padX).toFloat())
     }
 
     override fun drawClockCard(c: Canvas, r: RectF, time: String, weekday: String) {
+        if (compact) {
+            // 84px card: digits (scale 6) centred at 30, countdown at 66.
+            panel(c, r, 9f, 4f)
+            drawDigits(c, time, r.centerX(), r.top + 30, digitScale(time, r.width() - 28, 6), pal.ink)
+            val p = font(fonts.silkscreen, 9f, DARK_RED).apply { textAlign = Paint.Align.CENTER }
+            txt(c, countdown(today()).uppercase(), r.centerX(), capBaseline(p, r.top + 66), p)
+            grid(c, HOLLY, r.right - 18, r.top - 4, 2) { when (it) { 'g' -> GREEN; 'r' -> RED; else -> null } }
+            return
+        }
         panel(c, r, 12f, 6f)
         val top = r.top + 16
         drawDigits(c, time, r.centerX(), top + 40, digitScale(time, r.width() - 48, 7), pal.ink)
         val p = font(fonts.silkscreen, 12f, DARK_RED).apply { textAlign = Paint.Align.CENTER }
-        c.drawText(countdown(today()).uppercase(), r.centerX(), capBaseline(p, top + 80 + 8), p)
+        txt(c, countdown(today()).uppercase(), r.centerX(), capBaseline(p, top + 80 + 8), p)
         grid(c, HOLLY, r.right - 26, r.top - 6, 3) { when (it) { 'g' -> GREEN; 'r' -> RED; else -> null } }
     }
 
@@ -355,30 +375,34 @@ class XmasTheme(fonts: Fonts) : PixelTheme(fonts) {
     override fun drawMenuBackground(c: Canvas, r: RectF) {
         // Snow along the bottom with a stepped top edge.
         crisp.color = SNOW
+        val k = r.width() / 320f
+        fun x(v: Int) = Math.round(v * k).toFloat()
         c.drawRect(r.left, r.bottom - 10, r.right, r.bottom, crisp)
-        c.drawRect(r.left + 50, r.bottom - 14, r.right - 34, r.bottom - 10, crisp)
-        c.drawRect(r.left + 115, r.bottom - 17, r.right - 70, r.bottom - 14, crisp)
+        c.drawRect(r.left + x(50), r.bottom - 14, r.right - x(34), r.bottom - 10, crisp)
+        c.drawRect(r.left + x(115), r.bottom - 17, r.right - x(70), r.bottom - 14, crisp)
     }
 
     override fun drawTitlePill(c: Canvas, left: Float, top: Float, maxWidth: Float, text: String) {
-        val holly = 7 * 2 + 8f   // holly width + gap
-        val p = font(fonts.pixelifyBold, 24f, pal.ink)
-        while (p.measureText(text) > maxWidth - 36 - holly && p.textSize > 12f) p.textSize -= 1f
-        val w = Math.round(p.measureText(text) + 36 + holly).toFloat()
-        val r = RectF(left, top, left + w, top + 33)
-        fill.color = pal.ink; c.drawRoundRect(r, 16.5f, 16.5f, fill)
-        fill.color = pal.panel; c.drawRoundRect(r.left + 2, r.top + 2, r.right - 2, r.bottom - 2, 14.5f, 14.5f, fill)
-        grid(c, HOLLY, r.left + 16, Math.round(r.centerY() - 4).toFloat(), 2) { when (it) { 'g' -> GREEN; 'r' -> RED; else -> null } }
+        val holly = 7 * 2 + sz(8f, 5f)   // holly width + gap
+        val pad = sz(36f, 24f); val h = sz(33f, 26f)
+        val p = font(fonts.pixelifyBold, sz(24f, 18f), pal.ink)
+        while (p.measureText(text) > maxWidth - pad - holly && p.textSize > 10f) p.textSize -= 1f
+        val w = Math.round(p.measureText(text) + pad + holly).toFloat()
+        val r = RectF(left, top, left + w, top + h)
+        fill.color = pal.ink; c.drawRoundRect(r, h / 2, h / 2, fill)
+        fill.color = pal.panel; c.drawRoundRect(r.left + 2, r.top + 2, r.right - 2, r.bottom - 2, h / 2 - 2, h / 2 - 2, fill)
+        grid(c, HOLLY, r.left + pad / 2 - 2, Math.round(r.centerY() - 4).toFloat(), 2) { when (it) { 'g' -> GREEN; 'r' -> RED; else -> null } }
         p.textAlign = Paint.Align.CENTER
-        c.drawText(text, r.left + 18 + holly + (w - 36 - holly) / 2, capBaseline(p, r.centerY()), p)
+        txt(c, text, r.left + pad / 2 + holly + (w - pad - holly) / 2, capBaseline(p, r.centerY()), p)
     }
 
     /** Square panel with a candy-cane border: ink, red/white diagonal stripes, ink; white inside. */
     override fun drawArtPanel(c: Canvas, r: RectF, app: AppEntry) {
-        crisp.color = pal.shadow; c.drawRect(r.left + 6, r.top + 6, r.right + 6, r.bottom + 6, crisp)
+        val sh = sz(6f, 4f); val band = sz(7f, 6f)
+        crisp.color = pal.shadow; c.drawRect(r.left + sh, r.top + sh, r.right + sh, r.bottom + sh, crisp)
         crisp.color = pal.ink; c.drawRect(r, crisp)
         val stripes = RectF(r.left + 2, r.top + 2, r.right - 2, r.bottom - 2)
-        val inner = RectF(stripes.left + 7, stripes.top + 7, stripes.right - 7, stripes.bottom - 7)
+        val inner = RectF(stripes.left + band, stripes.top + band, stripes.right - band, stripes.bottom - band)
         c.save()
         c.clipRect(stripes)
         c.clipOutRect(inner)
@@ -399,7 +423,7 @@ class XmasTheme(fonts: Fonts) : PixelTheme(fonts) {
         crisp.color = pal.ink; c.drawRect(inner, crisp)
         crisp.color = WHITE; c.drawRect(inner.left + 2, inner.top + 2, inner.right - 2, inner.bottom - 2, crisp)
 
-        val scale = 10
+        val scale = sz(10, 8)
         val size = 12f * scale
         val x0 = Math.round(r.centerX() - size / 2).toFloat()
         val y0 = Math.round(r.centerY() - size / 2).toFloat()
@@ -414,18 +438,19 @@ class XmasTheme(fonts: Fonts) : PixelTheme(fonts) {
     }
 
     override fun drawMenuHint(c: Canvas, right: Float, cy: Float, text: String) {
-        val glyph = 24f
-        drawIcon(c, PixelIcons.keypad, right - glyph, cy - glyph / 2, 2, dark = YELLOW)
-        val p = font(fonts.pixelifyBold, 17f, WHITE).apply { textAlign = Paint.Align.RIGHT }
-        c.drawText(text, right - glyph - 8, capBaseline(p, cy), p)
+        val glyph = sz(24f, 12f)
+        drawIcon(c, PixelIcons.keypad, right - glyph, cy - glyph / 2, sz(2, 1), dark = YELLOW)
+        val p = font(fonts.pixelifyBold, sz(17f, 13f), WHITE).apply { textAlign = Paint.Align.RIGHT }
+        txt(c, text, right - glyph - sz(8f, 5f), capBaseline(p, cy), p)
     }
 
     /** Dock labels sit on the snow, so they're ink, not the sky text colour. */
     override fun drawAppLabel(c: Canvas, cx: Float, top: Float, text: String) {
-        val p = font(fonts.silkscreen, 11f, pal.ink).apply { textAlign = Paint.Align.CENTER }
+        val p = font(fonts.silkscreen, sz(11f, 9f), pal.ink).apply { textAlign = Paint.Align.CENTER }
         var s = text
-        while (s.length > 3 && p.measureText(s) > 78) s = s.dropLast(1)
+        val max = sz(78f, 58f)
+        while (s.length > 3 && p.measureText(s) > max) s = s.dropLast(1)
         if (s != text) s = s.dropLast(1) + "."
-        c.drawText(s, cx, capBaseline(p, top + 6), p)
+        txt(c, s, cx, capBaseline(p, top + sz(6f, 5f)), p)
     }
 }

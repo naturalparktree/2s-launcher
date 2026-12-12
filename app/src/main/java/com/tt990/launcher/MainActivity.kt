@@ -164,18 +164,42 @@ class MainActivity : Activity() {
         page = p
         view.settingsKeysPage = p != Page.MAIN
         view.settingsOk = if (p == Page.PASS) "OK" else "Pick"
+        view.settingsLeft = if (p == Page.PASS) "Delete" else ""
         if (p != Page.PASS) { clearPass(); view.settingsHelp = emptyList() }
         view.settingSel = sel
         updateSettingRows()
     }
 
-    private fun keyLabel(i: Int) = if (i < 9) "Key ${i + 1}" else "Shortcut ${i - 8}"
-    private fun keyToken(i: Int) = if (i < 9) pendingSlots!![i] else pendingDock!![i - 9]
+    /**
+     * True when the firmware has hardware shortcut keys (TT990: secure settings first/second/third_shortcut).
+     * Without them (TT290) the Shortcut rows are hidden and the idle screen shows the apps on keys 1-3.
+     */
+    private val hasShortcutKeys by lazy {
+        android.provider.Settings.Secure.getString(contentResolver, "first_shortcut") != null
+    }
+
+    /** Index of the "Right key" row in key-slot numbering (0-8 keypad, 9-11 shortcut keys). */
+    private val RIGHT_KEY = 12
+
+    /** Keys page rows, as key-slot indices: Key 1-9, Right key, then Shortcut 1-3 if the phone has them. */
+    private val keyRows: List<Int> get() = (0 until 9) + RIGHT_KEY + (if (hasShortcutKeys) (9 until 12).toList() else emptyList())
+
+    private fun keyLabel(i: Int) = when {
+        i < 9 -> "Key ${i + 1}"
+        i == RIGHT_KEY -> "Right key"
+        else -> "Shortcut ${i - 8}"
+    }
+    private fun keyToken(i: Int) = when {
+        i < 9 -> pendingSlots!![i]
+        i == RIGHT_KEY -> slots.rightToken
+        else -> pendingDock!![i - 9]
+    }
 
     private fun updateSettingRows() {
         when (page) {
             Page.KEYS -> {
-                view.settingRows = (0 until 12).map { i -> keyLabel(i) to (slots.entryFor(keyToken(i))?.label ?: "(empty)") }
+                // Shortcut rows only on phones that have the hardware keys.
+                view.settingRows = keyRows.map { i -> keyLabel(i) to (slots.entryFor(keyToken(i))?.label ?: "(empty)") }
                 return
             }
             Page.DIAL -> {
@@ -186,6 +210,10 @@ class MainActivity : Activity() {
             Page.MAIN -> {}
         }
         val l = look
+        // OK opens Ringtone / Keys / Speed dial / Backup, and saves on the other rows.
+        view.settingsMainOk = if (view.settingSel in 4..7) "Edit" else "Save"
+        // Key, speed-dial and backup changes are saved straight away, so only look changes can be cancelled.
+        view.settingsMainBack = if (pending != null && pending != saved) "Cancel" else "Back"
         fun v(i: Int, s: String) = if (view.settingSel == i) "<  $s  >" else s
         view.settingRows = listOf(
             "Theme" to v(0, themes[l.theme].name),
@@ -246,7 +274,7 @@ class MainActivity : Activity() {
     }
 
     /** Points the phone's 3 hardware shortcut keys at the dock apps. Needs WRITE_SECURE_SETTINGS (granted via adb). */
-    private fun writeShortcutKeys(): Boolean = try {
+    private fun writeShortcutKeys(): Boolean = if (!hasShortcutKeys) true else try {
         listOf("first_shortcut", "second_shortcut", "third_shortcut").forEachIndexed { i, key ->
             val pkg = slots.entryFor(slots.dockTokens.getOrElse(i) { "" })?.component?.packageName
             if (pkg != null) android.provider.Settings.Secure.putString(contentResolver, key, pkg)
@@ -265,7 +293,7 @@ class MainActivity : Activity() {
             KeyEvent.KEYCODE_DPAD_LEFT -> if (!sub) changeSetting(-1)
             KeyEvent.KEYCODE_DPAD_RIGHT -> if (!sub) changeSetting(1)
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> when {
-                page == Page.KEYS -> openPicker(view.settingSel)
+                page == Page.KEYS -> openPicker(keyRows[view.settingSel])
                 page == Page.DIAL -> openDialPicker(view.settingSel)
                 view.settingSel == 4 -> pickRingtone()
                 view.settingSel == 5 -> setPage(Page.KEYS, 0)
@@ -273,14 +301,13 @@ class MainActivity : Activity() {
                 view.settingSel == 7 -> if (backupRestore) pickRestoreFile() else openPass(restoreRoot = null)
                 else -> closeSettings(save = true)
             }
-            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SOFT_LEFT -> settingsBack()
             KeyEvent.KEYCODE_BACK -> return false   // handled on key up (tracked)
-            else -> {}   // swallow other keys while in settings
+            else -> {}   // swallow other keys (incl. the left soft key) while in settings
         }
         return true
     }
 
-    /** Left soft / Back in settings: sub page -> main page; main page -> cancel. */
+    /** Back (right soft key) in settings: sub page -> main page; main page -> cancel. */
     private fun settingsBack() {
         when (page) {
             Page.KEYS -> setPage(Page.MAIN, 5)
@@ -297,7 +324,7 @@ class MainActivity : Activity() {
 
     private fun openPicker(index: Int) {
         pickIndex = index
-        val shortcut = index >= 9
+        val shortcut = index in 9 until 12
         val torch = slots.entryFor("role:TORCH")!!
         val apps = slots.allApps()
         // Firmware shortcut keys can only open real apps.
@@ -310,7 +337,7 @@ class MainActivity : Activity() {
     private fun startPicker(list: List<AppEntry>, sel: Int) {
         resetSearch()
         view.picking = true
-        view.setRing(list, CarouselView.Ring.ALL, sel.coerceAtLeast(0))
+        view.setRing(list, sel.coerceAtLeast(0))
         view.mode = CarouselView.Mode.MENU
     }
 
@@ -323,6 +350,8 @@ class MainActivity : Activity() {
             if (i >= 100) {
                 pendingDial!![i - 100] = if (isNone(pick)) "" else pick.label + "\t" + pick.component.className
                 saveDial(pendingDial!!)
+            } else if (i == RIGHT_KEY) {
+                slots.saveRight(if (isNone(pick)) "" else slots.tokenFor(pick))
             } else {
                 val token = if (isNone(pick)) "" else slots.tokenFor(pick)
                 if (i < 9) pendingSlots!![i] = token else pendingDock!![i - 9] = token
@@ -351,7 +380,6 @@ class MainActivity : Activity() {
             KeyEvent.KEYCODE_DPAD_LEFT -> view.jumpLetter(-1)
             KeyEvent.KEYCODE_DPAD_RIGHT -> view.jumpLetter(1)
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> closePicker(view.selectedApp)
-            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SOFT_LEFT -> closePicker(null)
             KeyEvent.KEYCODE_BACK -> return false   // handled on key up (tracked)
             in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> if (event.repeatCount == 0) typeKey(keyCode)
             else -> {}
@@ -683,14 +711,14 @@ class MainActivity : Activity() {
                 view.settingSel = Math.floorMod(view.settingSel + if (keyCode == KeyEvent.KEYCODE_DPAD_UP) -1 else 1, passFields)
                 passTapKey = -1
             }
-            KeyEvent.KEYCODE_DPAD_LEFT -> { if (t.isNotEmpty()) t.setLength(t.length - 1); passTapKey = -1 }
+            // D-pad Left or the left soft key ("Delete") removes the last character.
+            KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SOFT_LEFT -> { if (t.isNotEmpty()) t.setLength(t.length - 1); passTapKey = -1 }
             KeyEvent.KEYCODE_STAR -> if (t.isNotEmpty()) {
                 val c = t.last()
                 t.setCharAt(t.length - 1, if (c.isUpperCase()) c.lowercaseChar() else c.uppercaseChar())
             }
             in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> if (event.repeatCount == 0) passType(t, keyCode)
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { passDone(); return true }
-            KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SOFT_LEFT -> { settingsBack(); return true }
             else -> {}
         }
         updateSettingRows()
@@ -872,7 +900,7 @@ class MainActivity : Activity() {
         super.onStart()
         hideSystemBars()
         slots.load()
-        if (view.mode == CarouselView.Mode.MENU && pickIndex < 0) showRing(view.ring, keep = view.selectedApp?.component)
+        if (view.mode == CarouselView.Mode.MENU && pickIndex < 0) showRing(keep = view.selectedApp?.component)
         status.start()
         NotifStore.addListener(notifListener)
         NotifStore.ensureBound(this)
@@ -908,9 +936,13 @@ class MainActivity : Activity() {
         val pi = item.contentIntent
         try {
             if (pi != null) {
-                val opts = ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(
-                    ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
-                pi.send(this, 0, null, null, null, null, opts.toBundle())
+                // Android 14 blocks background starts from a PendingIntent unless allowed;
+                // Android 13 (TT290) allows them by default and lacks this call.
+                val opts = if (android.os.Build.VERSION.SDK_INT >= 34)
+                    ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(
+                        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle()
+                else null
+                pi.send(this, 0, null, null, null, null, opts)
             } else {
                 packageManager.getLaunchIntentForPackage(item.packageName)?.let {
                     startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -1006,16 +1038,20 @@ class MainActivity : Activity() {
             signalBars = status.signalBars,
             batteryBars = status.batteryBars,
             hint = hint,
-            dock = pendingDock?.mapNotNull { slots.entryFor(it) } ?: slots.dock,
+            // Phones without shortcut keys (TT290): the idle apps are the apps on keys 1-3.
+            dock = if (hasShortcutKeys) pendingDock?.mapNotNull { slots.entryFor(it) } ?: slots.dock
+                else (pendingSlots ?: slots.slotTokens).take(3).mapNotNull { slots.entryFor(it) },
             notifs = rows,
             notifFocus = notifFocus,
+            rightKey = slots.rightKey?.shortLabel ?: "",
             icons = statusIcons(),
         )
     }
 
     // ---- keys ----------------------------------------------------------------------------
     // Call / End keys are never handled here, so calls always behave normally.
-    // TT990: left soft = MENU, right soft = BACK, OK = DPAD_CENTER.
+    // TT990: left soft = MENU, right soft = BACK, OK = DPAD_CENTER. TT290: the same, but OK = ENTER.
+    // Right soft (Back) is Back everywhere, as in other apps; left soft only opens Apps on idle.
     // 1-9: a short press opens the key's app (on release); holding calls its speed-dial contact.
     // In the All ring, 2-9 type a T9 search instead.
 
@@ -1032,15 +1068,15 @@ class MainActivity : Activity() {
         if (notifKey(keyCode)) return true
         if (keyCode == KeyEvent.KEYCODE_STAR) { nextPalette(); return true }
         if (keyCode == KeyEvent.KEYCODE_POUND) { openSettings(); return true }
-        if (keyCode == KeyEvent.KEYCODE_0 && menu && view.ring == CarouselView.Ring.ALL) { if (event.repeatCount == 0) typeKey(keyCode); return true }
+        if (keyCode == KeyEvent.KEYCODE_0 && menu) { if (event.repeatCount == 0) typeKey(keyCode); return true }
         if (keyCode == KeyEvent.KEYCODE_0 && !menu) { cycleRinger(); return true }
         when (keyCode) {
             KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_SOFT_LEFT -> {
-                if (menu) showIdle() else showRing(CarouselView.Ring.ALL)
+                if (!menu) showRing()
                 return true
             }
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
-                if (!menu) showRing(CarouselView.Ring.ALL) else view.selectedApp?.let(::launch)
+                if (!menu) showRing() else view.selectedApp?.let(::launch)
                 return true
             }
             KeyEvent.KEYCODE_DPAD_UP -> { if (menu) view.turn(-1); return true }
@@ -1049,7 +1085,7 @@ class MainActivity : Activity() {
             KeyEvent.KEYCODE_DPAD_RIGHT -> { if (menu) view.jumpLetter(1); return true }
             KeyEvent.KEYCODE_SOFT_RIGHT -> { rightSoft(); return true }
             in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 -> {
-                if (menu && view.ring == CarouselView.Ring.ALL) {
+                if (menu) {
                     if (event.repeatCount == 0) typeKey(keyCode)
                     return true
                 }
@@ -1083,18 +1119,23 @@ class MainActivity : Activity() {
         return super.onKeyUp(keyCode, event)
     }
 
-    /** Idle: the Keys ring. Menu: switch between the All and Keys rings. */
+    /**
+     * Back (right soft key): picker -> keys page, settings -> back a page, menu -> idle.
+     * On idle: clears a selected notification, otherwise opens the "Right key" app (Settings > Keys).
+     */
     private fun rightSoft() {
         if (pickIndex >= 0) closePicker(null)
         else if (view.mode == CarouselView.Mode.SETTINGS) settingsBack()
-        else if (view.mode == CarouselView.Mode.IDLE) showRing(CarouselView.Ring.KEYS)
-        else showRing(if (view.ring == CarouselView.Ring.ALL) CarouselView.Ring.KEYS else CarouselView.Ring.ALL)
+        else if (view.mode == CarouselView.Mode.MENU) showIdle()
+        else if (notifFocus != -1) { notifFocus = -1; refresh() }
+        else slots.rightKey?.let(::launch)
     }
 
-    private fun showRing(kind: CarouselView.Ring, keep: ComponentName? = null) {
+    /** The app ring (every app, A-Z). */
+    private fun showRing(keep: ComponentName? = null) {
         resetSearch()
-        val list = if (kind == CarouselView.Ring.ALL) slots.allApps() else slots.keyed
-        view.setRing(list, kind, list.indexOfFirst { it.component == keep }.coerceAtLeast(0))
+        val list = slots.allApps()
+        view.setRing(list, list.indexOfFirst { it.component == keep }.coerceAtLeast(0))
         view.mode = CarouselView.Mode.MENU
     }
 

@@ -56,47 +56,58 @@ open class PixelTheme(fonts: Fonts) : PixelKit(fonts) {
         val cy = r.top + (r.height() - 2) / 2f
 
         // Logo badge: pixel spider.
-        drawIcon(c, PixelIcons.spider, r.left + 10, Math.round(cy - 7).toFloat(), 2, dark = pal.onBg)
-        icons.forEachIndexed { i, g -> drawIcon(c, g, r.left + 34 + i * 18, Math.round(cy - 7).toFloat(), 2, light = pal.strip, dark = pal.onBg) }
+        val lx = r.left + sz(10f, 6f)
+        drawIcon(c, PixelIcons.spider, lx, Math.round(cy - 7).toFloat(), 2, dark = pal.onBg)
+        icons.forEachIndexed { i, g -> drawIcon(c, g, lx + sz(24f, 20f) + i * sz(18f, 16f), Math.round(cy - 7).toFloat(), 2, light = pal.strip, dark = pal.onBg) }
 
-        val t = font(fonts.pixelifyBold, 14f, pal.onBg).apply { textAlign = Paint.Align.RIGHT }
-        c.drawText(dateTime, r.right - 10, capBaseline(t, cy), t)
+        val t = font(fonts.silkscreen, sz(12f, 10f), pal.onBg).apply { textAlign = Paint.Align.RIGHT }
+        txt(c, dateTime, r.right - sz(10f, 6f), capBaseline(t, cy), t)
     }
 
     override fun drawSoftKeys(c: Canvas, r: RectF, left: String, center: String, right: String) {
         fill.color = pal.softBar; c.drawRect(r, fill)
         val cy = r.centerY()
-        val p = font(fonts.silkscreen, 13f, pal.softText)
+        val p = font(fonts.silkscreen, sz(13f, 11f), pal.softText)
         val base = capBaseline(p, cy)
-        c.drawText(left, r.left + 12, base, p)
+        val pad = sz(12f, 8f)
+        txt(c, left, r.left + pad, base, p)
         p.textAlign = Paint.Align.RIGHT
-        c.drawText(right, r.right - 12, base, p)
+        txt(c, right, r.right - pad, base, p)
 
         if (center.isNotEmpty()) {
             p.textAlign = Paint.Align.CENTER
-            val w = Math.round(p.measureText(center) + 24).toFloat()
-            val pill = RectF(Math.round(r.centerX() - w / 2).toFloat(), cy - 12, 0f, cy + 12)
+            val w = Math.round(p.measureText(center) + sz(24f, 16f)).toFloat()
+            val ph = sz(12f, 9f)
+            val pill = RectF(Math.round(r.centerX() - w / 2).toFloat(), cy - ph, 0f, cy + ph)
             pill.right = pill.left + w
             crisp.color = pal.softText; c.drawRect(pill, crisp)
             crisp.color = pal.accent; c.drawRect(pill.left + 2, pill.top + 2, pill.right - 2, pill.bottom - 2, crisp)
             p.color = pal.ink
-            c.drawText(center, pill.centerX(), base, p)
+            txt(c, center, pill.centerX(), base, p)
         }
     }
 
     override fun clockCardWidth(time: String, weekday: String, maxWidth: Float): Float {
-        val tw = digitsWidth(time, digitScale(time, maxWidth - 48, 8))
-        val ww = font(fonts.silkscreen, 14f, pal.ink).measureText(weekday)
-        return minOf(maxWidth, Math.round(maxOf(tw.toFloat(), ww) + 48).toFloat())
+        val padX = sz(48f, 28f)
+        val tw = digitsWidth(time, digitScale(time, maxWidth - padX, sz(8, 6)))
+        val ww = font(fonts.silkscreen, sz(14f, 11f), pal.ink).measureText(weekday)
+        return minOf(maxWidth, Math.round(maxOf(tw.toFloat(), ww) + padX).toFloat())
     }
 
     override fun drawClockCard(c: Canvas, r: RectF, time: String, weekday: String) {
-        panel(c, r, 12f, 4f)
+        panel(c, r, sz(12f, 9f), sz(4f, 3f))
+        if (compact) {
+            // 84px card: digits (42px at scale 6) centred at 30, weekday at 66.
+            drawDigits(c, time, r.centerX(), r.top + 30, digitScale(time, r.width() - 28, 6), pal.ink)
+            val wp = font(fonts.silkscreen, 11f, pal.ink).apply { textAlign = Paint.Align.CENTER }
+            txt(c, weekday, r.centerX(), capBaseline(wp, r.top + 66), wp)
+            return
+        }
         // Content box: 2px border + 14px padding top; time line is 80px, weekday line 16px.
         val top = r.top + 16
         drawDigits(c, time, r.centerX(), top + 40, digitScale(time, r.width() - 48, 8), pal.ink)
         val wp = font(fonts.silkscreen, 14f, pal.ink).apply { textAlign = Paint.Align.CENTER }
-        c.drawText(weekday, r.centerX(), capBaseline(wp, top + 80 + 8), wp)
+        txt(c, weekday, r.centerX(), capBaseline(wp, top + 80 + 8), wp)
     }
 
     override fun drawSideBars(c: Canvas, x: Float, top: Float, filled: Int, rightSide: Boolean, glyph: PixelIcon) {
@@ -113,8 +124,8 @@ open class PixelTheme(fonts: Fonts) : PixelKit(fonts) {
     }
 
     override fun drawHint(c: Canvas, cx: Float, cy: Float, text: String) {
-        val p = font(fonts.pixelifyBold, 16f, pal.onBg).apply { textAlign = Paint.Align.CENTER }
-        c.drawText(text, cx, capBaseline(p, cy), p)
+        val p = font(fonts.pixelifyBold, sz(16f, 13f), pal.onBg).apply { textAlign = Paint.Align.CENTER }
+        txt(c, text, cx, capBaseline(p, cy), p)
     }
 
     override fun drawAppCircle(c: Canvas, cx: Float, cy: Float, diameter: Float, app: AppEntry, selected: Boolean) {
@@ -143,20 +154,21 @@ open class PixelTheme(fonts: Fonts) : PixelKit(fonts) {
     }
 
     override fun drawAppLabel(c: Canvas, cx: Float, top: Float, text: String) {
-        val p = font(fonts.silkscreen, 11f, pal.onBg).apply { textAlign = Paint.Align.CENTER }
+        val p = font(fonts.silkscreen, sz(11f, 9f), pal.onBg).apply { textAlign = Paint.Align.CENTER }
         var s = text
-        while (s.length > 3 && p.measureText(s) > 78) s = s.dropLast(1)
+        val max = sz(78f, 58f)
+        while (s.length > 3 && p.measureText(s) > max) s = s.dropLast(1)
         if (s != text) s = s.dropLast(1) + "."
-        c.drawText(s, cx, capBaseline(p, top + 6), p)
+        txt(c, s, cx, capBaseline(p, top + sz(6f, 5f)), p)
     }
 
     override fun drawClockBand(c: Canvas, r: RectF, time: String, weekday: String) {
         panel(c, r, 12f, 4f)
         val cy = r.centerY()
-        val k = 5
-        drawDigits(c, time, r.left + 16 + digitsWidth(time, k) / 2f, cy, k, pal.ink)
-        val wp = font(fonts.silkscreen, 14f, pal.ink).apply { textAlign = Paint.Align.RIGHT }
-        c.drawText(weekday, r.right - 16, capBaseline(wp, cy), wp)
+        val k = sz(5, 4)
+        drawDigits(c, time, r.left + sz(16f, 10f) + digitsWidth(time, k) / 2f, cy, k, pal.ink)
+        val wp = font(fonts.silkscreen, sz(14f, 10f), pal.ink).apply { textAlign = Paint.Align.RIGHT }
+        txt(c, weekday, r.right - sz(16f, 10f), capBaseline(wp, cy), wp)
     }
 
     override fun drawNotifPanel(c: Canvas, r: RectF, first: Int, visible: Int, total: Int) {
@@ -177,16 +189,16 @@ open class PixelTheme(fonts: Fonts) : PixelKit(fonts) {
             fill.color = pal.accent; c.drawRoundRect(r.left + 2, r.top + 2, r.right - 2, r.bottom - 2, 6f, 6f, fill)
         }
         val cy = r.centerY()
-        if (app != null) drawAppCircle(c, r.left + 20, cy - 1, 30f, app, false)
-        val x = r.left + 42
-        val tp = font(fonts.pixelifyMedium, 12f, pal.ink).apply { textAlign = Paint.Align.RIGHT }
+        if (app != null) drawAppCircle(c, r.left + sz(20f, 16f), cy - 1, sz(30f, 28f), app, false)
+        val x = r.left + sz(42f, 34f)
+        val tp = font(fonts.pixelifyMedium, sz(12f, 10f), pal.ink).apply { textAlign = Paint.Align.RIGHT }
         val tw = if (time.isEmpty()) 0f else tp.measureText(time) + 6
-        c.drawText(time, r.right - 8, capBaseline(tp, cy - 8), tp)
-        val hp = font(fonts.pixelifyBold, 14f, pal.ink)
-        c.drawText(ellipsize(hp, title, r.right - 8 - tw - x), x, capBaseline(hp, cy - 8), hp)
+        txt(c, time, r.right - 8, capBaseline(tp, cy - sz(8f, 7f)), tp)
+        val hp = font(fonts.pixelifyBold, sz(14f, 12f), pal.ink)
+        txt(c, ellipsize(hp, title, r.right - 8 - tw - x), x, capBaseline(hp, cy - sz(8f, 7f)), hp)
         if (text.isNotEmpty()) {
-            val bp = font(fonts.pixelifyMedium, 13f, pal.ink)
-            c.drawText(ellipsize(bp, text, r.right - 8 - x), x, capBaseline(bp, cy + 9), bp)
+            val bp = font(fonts.pixelifyMedium, sz(13f, 11f), pal.ink)
+            txt(c, ellipsize(bp, text, r.right - 8 - x), x, capBaseline(bp, cy + sz(9f, 7f)), bp)
         }
     }
 
@@ -195,34 +207,35 @@ open class PixelTheme(fonts: Fonts) : PixelKit(fonts) {
         val w = Math.round(p.measureText(text) + 32).toFloat()
         val r = RectF(Math.round(cx - w / 2).toFloat(), cy - 18, 0f, cy + 18).also { it.right = it.left + w }
         panel(c, r, 18f, 4f, pal.accent)
-        c.drawText(text, r.centerX(), capBaseline(p, cy), p)
+        txt(c, text, r.centerX(), capBaseline(p, cy), p)
     }
 
     override fun drawSettingRow(c: Canvas, r: RectF, label: String, value: String, selected: Boolean) {
         panel(c, r, 10f, if (selected) 3f else 0f, if (selected) pal.accent else pal.panel)
         val cy = r.centerY()
         val lp = font(fonts.silkscreen, 11f, pal.ink)
-        c.drawText(label, r.left + 12, capBaseline(lp, cy), lp)
+        txt(c, label, r.left + 12, capBaseline(lp, cy), lp)
         val vp = font(fonts.pixelifyBold, 16f, pal.ink).apply { textAlign = Paint.Align.RIGHT }
-        c.drawText(value, r.right - 12, capBaseline(vp, cy), vp)
+        txt(c, value, r.right - 12, capBaseline(vp, cy), vp)
     }
 
     override fun drawPreviewFrame(c: Canvas, r: RectF) = panel(c, r, 4f, 4f)
 
     override fun drawTitlePill(c: Canvas, left: Float, top: Float, maxWidth: Float, text: String) {
-        val p = font(fonts.pixelifyBold, 24f, pal.ink)
-        while (p.measureText(text) > maxWidth - 36 && p.textSize > 12f) p.textSize -= 1f
-        val w = Math.round(p.measureText(text) + 36).toFloat()
-        val r = RectF(left, top, left + w, top + 33)
-        fill.color = pal.ink; c.drawRoundRect(r, 16.5f, 16.5f, fill)
-        fill.color = pal.panel; c.drawRoundRect(r.left + 2, r.top + 2, r.right - 2, r.bottom - 2, 14.5f, 14.5f, fill)
+        val pad = sz(36f, 24f); val h = sz(33f, 26f)
+        val p = font(fonts.pixelifyBold, sz(24f, 18f), pal.ink)
+        while (p.measureText(text) > maxWidth - pad && p.textSize > 10f) p.textSize -= 1f
+        val w = Math.round(p.measureText(text) + pad).toFloat()
+        val r = RectF(left, top, left + w, top + h)
+        fill.color = pal.ink; c.drawRoundRect(r, h / 2, h / 2, fill)
+        fill.color = pal.panel; c.drawRoundRect(r.left + 2, r.top + 2, r.right - 2, r.bottom - 2, h / 2 - 2, h / 2 - 2, fill)
         p.textAlign = Paint.Align.CENTER
-        c.drawText(text, r.centerX(), capBaseline(p, r.centerY()), p)
+        txt(c, text, r.centerX(), capBaseline(p, r.centerY()), p)
     }
 
     override fun drawArtPanel(c: Canvas, r: RectF, app: AppEntry) {
-        panel(c, r, 16f, 5f)
-        val scale = 11
+        panel(c, r, sz(16f, 12f), sz(5f, 4f))
+        val scale = sz(11, 8)
         val size = 12f * scale
         val x = Math.round(r.centerX() - size / 2).toFloat()
         val y = Math.round(r.centerY() - size / 2).toFloat()
@@ -235,9 +248,9 @@ open class PixelTheme(fonts: Fonts) : PixelKit(fonts) {
     }
 
     override fun drawMenuHint(c: Canvas, right: Float, cy: Float, text: String) {
-        val glyph = 24f
-        drawIcon(c, PixelIcons.keypad, right - glyph, cy - glyph / 2, 2, dark = pal.onBg)
-        val p = font(fonts.pixelifyBold, 17f, pal.onBg).apply { textAlign = Paint.Align.RIGHT }
-        c.drawText(text, right - glyph - 8, capBaseline(p, cy), p)
+        val glyph = sz(24f, 12f)
+        drawIcon(c, PixelIcons.keypad, right - glyph, cy - glyph / 2, sz(2, 1), dark = pal.onBg)
+        val p = font(fonts.pixelifyBold, sz(17f, 13f), pal.onBg).apply { textAlign = Paint.Align.RIGHT }
+        txt(c, text, right - glyph - sz(8f, 5f), capBaseline(p, cy), p)
     }
 }

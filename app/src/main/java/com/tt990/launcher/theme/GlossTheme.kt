@@ -169,26 +169,29 @@ class GlossTheme(fonts: Fonts) : PixelKit(fonts) {
         silverGel(c, RectF(r.left, r.top, r.right, r.bottom - 1))
         fill.color = SILVER_LINE; c.drawRect(r.left, r.bottom - 1, r.right, r.bottom, fill)
         val cy = r.top + (r.height() - 1) / 2f
-        pixelIcon(c, PixelIcons.spider, r.left + 10, Math.round(cy - 7).toFloat(), 2, pal.ink, pal.ink)
-        icons.forEachIndexed { i, g -> pixelIcon(c, g, r.left + 34 + i * 18, Math.round(cy - 7).toFloat(), 2, pal.ink, SILVER[1]) }
-        val t = bold(13f).apply { textAlign = Paint.Align.RIGHT }
-        shadowText(c, dateTime, r.right - 10, capBaseline(t, cy), t)
+        val lx = r.left + sz(10f, 6f)
+        pixelIcon(c, PixelIcons.spider, lx, Math.round(cy - 7).toFloat(), 2, pal.ink, pal.ink)
+        icons.forEachIndexed { i, g -> pixelIcon(c, g, lx + sz(24f, 20f) + i * sz(18f, 16f), Math.round(cy - 7).toFloat(), 2, pal.ink, SILVER[1]) }
+        val t = bold(sz(13f, 11f)).apply { textAlign = Paint.Align.RIGHT }
+        shadowText(c, dateTime, r.right - sz(10f, 6f), capBaseline(t, cy), t)
     }
 
     override fun drawSoftKeys(c: Canvas, r: RectF, left: String, center: String, right: String) {
         silverGel(c, RectF(r.left, r.top + 1, r.right, r.bottom))
         fill.color = SILVER_LINE; c.drawRect(r.left, r.top, r.right, r.top + 1, fill)
         val cy = r.centerY()
-        val p = bold(14f)
+        val p = bold(sz(14f, 12f))
         val base = capBaseline(p, cy)
-        c.drawText(left, r.left + 14, base, p)
+        val pad = sz(14f, 8f)
+        c.drawText(left, r.left + pad, base, p)
         p.textAlign = Paint.Align.RIGHT
-        c.drawText(right, r.right - 14, base, p)
+        c.drawText(right, r.right - pad, base, p)
         if (center.isNotEmpty()) {
             p.textAlign = Paint.Align.CENTER
-            val w = p.measureText(center) + 26
-            val pill = RectF(r.centerX() - w / 2, cy - 11, r.centerX() + w / 2, cy + 11)
-            accentGel(c, pill, 10f)
+            val w = p.measureText(center) + sz(26f, 20f)
+            val ph = sz(11f, 9f)
+            val pill = RectF(r.centerX() - w / 2, cy - ph, r.centerX() + w / 2, cy + ph)
+            accentGel(c, pill, ph - 1)
             c.drawText(center, r.centerX(), base, p)
         }
     }
@@ -196,16 +199,18 @@ class GlossTheme(fonts: Fonts) : PixelKit(fonts) {
     override fun clockCardWidth(time: String, weekday: String, maxWidth: Float) = maxWidth
 
     override fun drawClockCard(c: Canvas, r: RectF, time: String, weekday: String) {
-        val k = digitScale(time, r.width(), 9)
-        drawDigits(c, time, r.centerX() + 3, r.top + 47, k, Color.WHITE)
-        drawDigits(c, time, r.centerX(), r.top + 44, k, pal.ink)
-        datePill(c, r.centerX(), r.top + 103, weekday)
+        val k = digitScale(time, r.width(), sz(9, 7))
+        val dy = sz(44f, 28f); val sh = sz(3f, 2f)
+        drawDigits(c, time, r.centerX() + sh, r.top + dy + sh, k, Color.WHITE)
+        drawDigits(c, time, r.centerX(), r.top + dy, k, pal.ink)
+        datePill(c, r.centerX(), r.top + sz(103f, 70f), weekday)
     }
 
     private fun datePill(c: Canvas, cx: Float, cy: Float, s: String) {
-        val p = bold(14f).apply { textAlign = Paint.Align.CENTER }
-        val w = p.measureText(s) + 24
-        val pr = RectF(cx - w / 2, cy - 11, cx + w / 2, cy + 11)
+        val p = bold(sz(14f, 11f)).apply { textAlign = Paint.Align.CENTER }
+        val w = p.measureText(s) + sz(24f, 18f)
+        val hh = sz(11f, 9f)
+        val pr = RectF(cx - w / 2, cy - hh, cx + w / 2, cy + hh)
         fill.color = Color.argb(178, 255, 255, 255); c.drawRoundRect(pr, 10f, 10f, fill)
         stroke.color = Color.WHITE; stroke.strokeWidth = 1f; c.drawRoundRect(pr, 10f, 10f, stroke)
         c.drawText(s, cx, capBaseline(p, cy), p)
@@ -223,7 +228,7 @@ class GlossTheme(fonts: Fonts) : PixelKit(fonts) {
     }
 
     override fun drawHint(c: Canvas, cx: Float, cy: Float, text: String) {
-        val p = bold(14f).apply { textAlign = Paint.Align.CENTER }
+        val p = bold(sz(14f, 12f)).apply { textAlign = Paint.Align.CENTER }
         shadowText(c, text, cx, capBaseline(p, cy), p)
     }
 
@@ -234,23 +239,24 @@ class GlossTheme(fonts: Fonts) : PixelKit(fonts) {
     }
 
     override fun drawAppLabel(c: Canvas, cx: Float, top: Float, text: String) {
-        val p = bold(11f).apply { textAlign = Paint.Align.CENTER }
+        val p = bold(sz(11f, 9f)).apply { textAlign = Paint.Align.CENTER }
         var s = text
-        while (s.length > 3 && p.measureText(s) > 78) s = s.dropLast(1)
+        val max = sz(78f, 58f)
+        while (s.length > 3 && p.measureText(s) > max) s = s.dropLast(1)
         if (s != text) s = s.dropLast(1) + "."
-        shadowText(c, s, cx, capBaseline(p, top + 6), p)
+        shadowText(c, s, cx, capBaseline(p, top + sz(6f, 5f)), p)
     }
 
     override fun drawClockBand(c: Canvas, r: RectF, time: String, weekday: String) {
         fill.color = Color.argb(150, 255, 255, 255); c.drawRoundRect(r, 14f, 14f, fill)
         stroke.color = Color.WHITE; stroke.strokeWidth = 1.5f; c.drawRoundRect(r, 14f, 14f, stroke)
         val cy = r.centerY()
-        val k = 5
-        val tx = r.left + 16 + digitsWidth(time, k) / 2f
+        val k = sz(5, 4)
+        val tx = r.left + sz(16f, 10f) + digitsWidth(time, k) / 2f
         drawDigits(c, time, tx + 2, cy + 2, k, Color.WHITE)
         drawDigits(c, time, tx, cy, k, pal.ink)
-        val wp = bold(14f).apply { textAlign = Paint.Align.RIGHT }
-        c.drawText(weekday, r.right - 16, capBaseline(wp, cy), wp)
+        val wp = bold(sz(14f, 11f)).apply { textAlign = Paint.Align.RIGHT }
+        c.drawText(weekday, r.right - sz(16f, 10f), capBaseline(wp, cy), wp)
     }
 
     override fun drawNotifPanel(c: Canvas, r: RectF, first: Int, visible: Int, total: Int) {
@@ -269,16 +275,16 @@ class GlossTheme(fonts: Fonts) : PixelKit(fonts) {
     override fun drawNotifRow(c: Canvas, r: RectF, app: AppEntry?, title: String, text: String, time: String, selected: Boolean) {
         if (selected) accentGel(c, r, 10f)
         val cy = r.centerY()
-        if (app != null) drawAppCircle(c, r.left + 20, cy - 1, 30f, app, false)
-        val x = r.left + 42
-        val tp = font(fonts.sans, 11f, pal.ink).apply { textAlign = Paint.Align.RIGHT }
+        if (app != null) drawAppCircle(c, r.left + sz(20f, 16f), cy - 1, sz(30f, 28f), app, false)
+        val x = r.left + sz(42f, 34f)
+        val tp = font(fonts.sans, sz(11f, 9f), pal.ink).apply { textAlign = Paint.Align.RIGHT }
         val tw = if (time.isEmpty()) 0f else tp.measureText(time) + 6
-        c.drawText(time, r.right - 8, capBaseline(tp, cy - 8), tp)
-        val hp = bold(13f)
-        c.drawText(ellipsize(hp, title, r.right - 8 - tw - x), x, capBaseline(hp, cy - 8), hp)
+        c.drawText(time, r.right - 8, capBaseline(tp, cy - sz(8f, 7f)), tp)
+        val hp = bold(sz(13f, 11f))
+        c.drawText(ellipsize(hp, title, r.right - 8 - tw - x), x, capBaseline(hp, cy - sz(8f, 7f)), hp)
         if (text.isNotEmpty()) {
-            val bp = font(fonts.sans, 12f, pal.ink)
-            c.drawText(ellipsize(bp, text, r.right - 8 - x), x, capBaseline(bp, cy + 9), bp)
+            val bp = font(fonts.sans, sz(12f, 10f), pal.ink)
+            c.drawText(ellipsize(bp, text, r.right - 8 - x), x, capBaseline(bp, cy + sz(9f, 7f)), bp)
         }
     }
 
@@ -311,11 +317,12 @@ class GlossTheme(fonts: Fonts) : PixelKit(fonts) {
     }
 
     override fun drawTitlePill(c: Canvas, left: Float, top: Float, maxWidth: Float, text: String) {
-        val p = bold(20f)
-        while (p.measureText(text) > maxWidth - 30 && p.textSize > 11f) p.textSize -= 1f
-        val w = p.measureText(text) + 30
-        val r = RectF(left, top, left + w, top + 34)
-        accentGel(c, r, 17f)
+        val pad = sz(30f, 22f); val h = sz(34f, 26f)
+        val p = bold(sz(20f, 15f))
+        while (p.measureText(text) > maxWidth - pad && p.textSize > 10f) p.textSize -= 1f
+        val w = p.measureText(text) + pad
+        val r = RectF(left, top, left + w, top + h)
+        accentGel(c, r, h / 2)
         p.textAlign = Paint.Align.CENTER
         shadowText(c, text, r.centerX(), capBaseline(p, r.centerY()), p)
     }
@@ -336,9 +343,10 @@ class GlossTheme(fonts: Fonts) : PixelKit(fonts) {
     }
 
     override fun drawMenuHint(c: Canvas, right: Float, cy: Float, text: String) {
-        val p = bold(14f).apply { textAlign = Paint.Align.CENTER }
-        val w = p.measureText(text) + 28
-        val r = RectF(right - w, cy - 13, right, cy + 13)
+        val p = bold(sz(14f, 11f)).apply { textAlign = Paint.Align.CENTER }
+        val w = p.measureText(text) + sz(28f, 20f)
+        val hh = sz(13f, 10f)
+        val r = RectF(right - w, cy - hh, right, cy + hh)
         fill.color = pal.gelBorder; c.drawRoundRect(r.left, r.top + 2, r.right, r.bottom + 2, 12f, 12f, fill)
         fill.color = Color.WHITE; c.drawRoundRect(r, 12f, 12f, fill)
         stroke.color = pal.gelBorder; stroke.strokeWidth = 1f; c.drawRoundRect(r, 12f, 12f, stroke)

@@ -1,0 +1,6 @@
+- Now also runs on the TTfone TT290 (Android 13), with a layout for its 240x320 screen.
+- Back is on the right soft key everywhere. The Keys ring is gone.
+- Settings > Keys > Right key: open an app or the torch with the right soft key on the home screen.
+- Settings show "Edit" on rows that open a page. The password page has a Delete key.
+- Notifications show 3 rows, so the Christmas scenery stays visible.
+- Fix: a 2 or 5 could look like an 8 in the date and notifications.

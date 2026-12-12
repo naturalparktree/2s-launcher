@@ -10,6 +10,12 @@ import com.tt990.launcher.data.AppEntry
  * 2b Pixel and 2c Vintage LCD are two implementations of this.
  */
 interface CarouselTheme {
+    /**
+     * True on small screens (TT290, 240x320 base): the layout passes smaller rects and the theme
+     * picks smaller fonts and pixel scales. False on the TT990 (320x480 base).
+     */
+    var compact: Boolean
+
     /** Whole-screen background (behind everything). */
     fun drawBackground(c: Canvas, r: RectF)
 

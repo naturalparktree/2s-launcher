@@ -17,11 +17,11 @@ android {
 
     defaultConfig {
         applicationId = "io.github.naturalparktree.twos"
-        minSdk = 34
+        minSdk = 33
         targetSdk = 34
         // Raise versionCode by 1 for every release.
-        versionCode = 3
-        versionName = "1.2.0"
+        versionCode = 4
+        versionName = "1.3.0"
     }
 
     signingConfigs {

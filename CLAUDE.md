@@ -11,6 +11,7 @@ They have the same layout and navigation, so build **one carousel layout with a 
 - Screen Physical size: 320x480. The mockups are drawn at 360×480 (3:4 portrait). Scale them to the real resolution. For pixel themes, scale by a whole number so pixels stay crisp.
 - Input: D-pad, OK (centre), left/right soft keys, keypad 0-9, Back/End. **No touch in normal use.** Every action must work from the keys.
 - Key codes (measured): left soft = `KEYCODE_MENU`, right soft = `KEYCODE_BACK` (it is the phone's only Back key), red End = `KEYCODE_POWER` (handled by the system), camera key launches Camera (system). OK = `DPAD_CENTER`.
+- **TT290** (also supported, same APK): Android 13 (minSdk 33), 240x320 screen at 1x, serial `MTK0002608031913550`. Same keys except OK = `ENTER`; red key is the real power key (no go-home on screen off, unlike the TT990 firmware). No hardware shortcut keys (no `first_shortcut` setting), so Settings > Keys shows only Key 1-9, nothing is written to secure settings, and the idle screen shows the apps on keys 1-3 (`MainActivity.hasShortcutKeys`). Layout: `CarouselView.Dims.COMPACT` (used when the view is smaller than 320x480); themes read `compact` and pick sizes with `sz(large, small)`.
 - Dev machine: Windows, with adb on PATH. Install with `adb install -r`. If more than one device is connected, set `ANDROID_SERIAL` to the TT990's serial (see `adb devices`).
 - App ID `io.github.naturalparktree.twos` (debug: `.debug` suffix); Kotlin package stays `com.tt990.launcher`. Release signing reads gitignored `keystore.properties`; see RELEASE.md.
 - Never `git commit`/push or touch GitHub: the user does that.
@@ -50,8 +51,8 @@ So there are three layouts in total: **grid**, **carousel**, **list + D-pad cros
 Decided with the user (overrides the mockup labels):
 
 **Idle screen**
-- Left soft key: "Apps", opens the All ring (every installed app, A-Z). OK ("Jump") does the same.
-- Right soft key: "Keys", opens the Keys ring (apps with a key: keypad 1-9, then the 3 shortcut keys).
+- Left soft key: "Apps", opens the ring (every installed app, A-Z). OK ("Jump") does the same.
+- Right soft key: the "Right key" app from Settings > Keys (any app, Torch, or empty = default; pref `slots/right_key`, `AppSlots.rightKey`), labelled with its short name; "Back" when a notification is selected. The Keys ring was removed (2026-12-12): keys 1-9 already open their apps.
 - Keys 1-9: open the app (or action) on that key directly.
 - Shows the time, the date, an unread-SMS notice, and the 3 shortcut-key apps (Calls, WhatsApp, Camera).
 
@@ -59,11 +60,11 @@ Decided with the user (overrides the mockup labels):
 
 **Hardware shortcut keys** (handled by firmware, not the launcher; set via `settings put secure first_shortcut|second_shortcut|third_shortcut <package>`): Calls, WhatsApp, Camera. Original values: `org.fossify.phone`, `org.fossify.camera`, `2`.
 
-**Themes and palettes:** four themes (Pixel, LCD, Gloss, Y2K), each with its own palettes (`PixelPalette.kt`, `LcdPalette.kt`, `GlossPalette.kt`, `Y2kPalette.kt`; shared helpers in `PixelKit.kt`; `Svg.kt` parses SVG path data for Gloss line icons and Y2K hearts). Themes are registered in `MainActivity.themes`; prefs `pal_pixel`, `pal_lcd`, `pal_gloss`, `pal_y2k`. Gloss uses the system sans (mockup's Verdana); Y2K uses Sniglet ExtraBold + Pixelify (2di). `*` cycles the palette of the current theme. `#` (or "2s settings" in the All ring) opens the settings screen: Theme / Palette / Notifications / Ringtone / Keys / Speed dial / Backup rows, left/right change with a live preview (whole screen + half-size idle preview); the main page shows 4 rows at a time (`CarouselView.SETTINGS_PER_PAGE`) with a "Page 1/2" hint, the page follows the selection, OK saves, left/right soft key cancels. Prefs `settings`: `theme`, `pal_pixel`, `pal_lcd`, `notif_centre`. Feedback uses the in-theme flash label, not toasts.
+**Themes and palettes:** four themes (Pixel, LCD, Gloss, Y2K), each with its own palettes (`PixelPalette.kt`, `LcdPalette.kt`, `GlossPalette.kt`, `Y2kPalette.kt`; shared helpers in `PixelKit.kt`; `Svg.kt` parses SVG path data for Gloss line icons and Y2K hearts). Themes are registered in `MainActivity.themes`; prefs `pal_pixel`, `pal_lcd`, `pal_gloss`, `pal_y2k`. Gloss uses the system sans (mockup's Verdana); Y2K uses Sniglet ExtraBold + Pixelify (2di). `*` cycles the palette of the current theme. `#` (or "2s settings" in the All ring) opens the settings screen: Theme / Palette / Notifications / Ringtone / Keys / Speed dial / Backup rows, left/right change with a live preview (whole screen + half-size idle preview); the main page shows 4 rows at a time (`CarouselView.SETTINGS_PER_PAGE`) with a "Page 1/2" hint, the page follows the selection, OK saves ("Edit" on Ringtone/Keys/Speed dial/Backup, which open instead), the right soft key cancels ("Back" when nothing is pending, since key/dial picks save straight away). Prefs `settings`: `theme`, `pal_pixel`, `pal_lcd`, `notif_centre`. Feedback uses the in-theme flash label, not toasts.
 
 **Christmas (2e, `theme/XmasTheme.kt`, designs in `design/christmas-theme/`):** extends PixelTheme. Seasonal override, not in the Theme list: settings row 8 "Christmas" Auto (Dec 1 to Jan 6) / On / Off, pref `settings/xmas`; `MainActivity.activeTheme` swaps it in (checked in `refresh`, so it switches at midnight). Idle scenery via the `drawIdleScene` theme hook: moon, Santa sprite (49x14 from `santa-sleigh.gif`, scale 3, crosses in 4.5 s every 8 s, legs every 180 ms, bob), falling snow, snow ground, side trees, big tree + presents (`presentsOn`: min(12, ceil(day/2)) in Dec, 12 until Jan 6; slot order from the 2e+ design; star twinkles on Dec 24). Clock card shows `countdown()`. Menu: bauble ring (yellow caps), holly title pill, candy-cane art panel (ink / diagonal red-white stripes / ink), stepped snow strip, green Open key (idle Jump stays red), yellow keypad glyph. CarouselView redraws the scene at ~15 fps only while idle, screen on, Settings row 9 "Animations" On (pref `settings/animations`, `CarouselView.animations`, applies to any theme's `drawIdleScene`) and system animations enabled; otherwise a still frame (sleigh parked left). Debug builds only: `adb shell am start -n io.github.naturalparktree.twos.debug/com.tt990.launcher.MainActivity --es xmas_date 2026-12-24` fakes the date.
 
-**Clock digits:** drawn with our own 5x7 pixel digits (`PixelKit.drawDigits`), whole-pixel scale; Pixelify's 5 looked like an S.
+**Clock digits:** drawn with our own 5x7 pixel digits (`PixelKit.drawDigits`), whole-pixel scale; Pixelify's 5 looked like an S. In Pixelify text, `PixelKit.txt` (use it instead of `c.drawText` in pixel themes) replaces only "2" and "5" with clean shapes on Pixelify's own pixel grid, anti-aliased like the font: Pixelify's 2 (bottom curl) and 5 read as 8 at 10-14px. (Full 5x7 digits were tried and rejected: too different from the font.) The status-strip date uses Silkscreen.
 
 **Ringer:** `0` on idle cycles Ring/Vibrate/Silent (Silent needs DND access, granted via adb); glyph in the status strip. Settings row "Ringtone" opens the system picker; writes the default ringtone (WRITE_SETTINGS via appops).
 
@@ -79,11 +80,11 @@ Decided with the user (overrides the mockup labels):
 
 **Backup:** Settings > Backup. Save = MediaStore `Download/2s-launcher-backup.json` (prefs `settings`, `slots`, `speeddial` as typed JSON). Restore = ACTION_OPEN_DOCUMENT. Save opens a password page (Page.PASS: password + repeat, multi-tap with 1 = symbols, Left deletes, `*` case); empty = plain file. With a password, `data/BackupCrypto.kt` writes `{app, version, enc, iter, salt, iv, data}` (PBKDF2-SHA256 200k iterations, about 4 s on the TT990, + AES-256-GCM), on a background thread. Restore of an encrypted file asks once; wrong password fails the GCM check. On that page keys are never logged and typing keys all play the OK tone.
 
-**Notification centre (optional, pref `settings/notif_centre`, default on):** when there are notifications, idle shows a compact clock band + list. Down/Up select, OK opens, 0 dismisses.
+**Notification centre (optional, pref `settings/notif_centre`, default on):** when there are notifications, idle shows a compact clock band + list of at most 3 rows (`Dims.notifMaxRows`; the panel fits its rows so Christmas scenery stays visible below it, more scroll). Down/Up select, OK opens, 0 dismisses.
 
 **Menu (carousel)**
-- Up/down turns the ring, left/right jumps to the previous/next starting letter, OK opens. 1-9 still work in the Keys ring; in the All ring 0 and 2-9 type a multi-tap search.
-- Left soft key: Back to idle. Right soft key: switch between the All and Keys rings.
+- Up/down turns the ring, left/right jumps to the previous/next starting letter, OK opens. 0 and 2-9 type a multi-tap search.
+- Right soft key (Back): back to idle. The left soft key does nothing outside idle; Back is on the right everywhere (menu, pickers, settings "Cancel"), as in other apps.
 - The selected app is shown large in the centre panel, with its name as the title.
 
 **Other layouts (later):** Grid: the D-pad moves between tiles, keys 1-9 jump to a tile. List: up/down moves the highlight, 1-9 jump to a row, with a scrollbar.

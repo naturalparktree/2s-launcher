@@ -33,6 +33,8 @@ data class IdleState(
     val notifs: List<NotifRow> = emptyList(),
     /** Selected notification, or -1 when none is selected. */
     val notifFocus: Int = -1,
+    /** Label of the app on the right soft key ("" = none). */
+    val rightKey: String = "",
     /** Status glyphs for the strip: ringer, Wi-Fi, Bluetooth, charging. */
     val icons: List<com.tt990.launcher.theme.PixelIcon> = emptyList(),
 )
@@ -47,28 +49,74 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
 
     enum class Mode { IDLE, MENU, SETTINGS }
 
-    /** Which ring the menu shows: every app, or only apps with a key. */
-    enum class Ring { ALL, KEYS }
+    /**
+     * Layout sizes in base pixels. [LARGE] is the TT990 (320x480, scaled by whole numbers on bigger
+     * screens); [COMPACT] is the TT290 (240x320 at 1x), used when the view is smaller than LARGE.
+     */
+    data class Dims(
+        val w: Float, val h: Float, val statusH: Float, val softH: Float,
+        val dockCircle: Float, val dockPitch: Float, val dockPitch3: Float,
+        /** Gap circle-label, label line height, padding under the labels. */
+        val dockGap: Float, val dockLabelH: Float, val dockPad: Float,
+        val cardH: Float, val hintGap: Float, val hintH: Float, val colInset: Float, val barsX: Float,
+        val ringCx: Float, val ringCy: Float, val ringR: Float,
+        val ringSmall: Float, val ringBig: Float, val panelLeft: Float, val panelW: Float,
+        /** Menu: title pill top, art panel top and height (below the strip), hint line above the soft keys. */
+        val titleTop: Float, val panelTop: Float, val panelH: Float, val menuHintUp: Float, val menuHintRight: Float,
+        /** Notification centre: clock band top (below the strip) and height, gap around the list, row height. */
+        val bandTop: Float, val bandH: Float, val notifGap: Float, val notifRowH: Float,
+        /** Most notification rows shown at once; the panel shrinks to fit them (more scroll). */
+        val notifMaxRows: Int,
+    ) {
+        companion object {
+            val LARGE = Dims(
+                w = 320f, h = 480f, statusH = 34f, softH = 36f,
+                dockCircle = 52f, dockPitch = 66f, dockPitch3 = 84f, dockGap = 4f, dockLabelH = 13f, dockPad = 14f,
+                cardH = 128f, hintGap = 18f, hintH = 19f, colInset = 32f, barsX = 10f,
+                // Menu ring: centre off-screen to the left, 22 degrees between items.
+                ringCx = -50f, ringCy = 34f + 190f, ringR = 140f, ringSmall = 42f, ringBig = 66f,
+                panelLeft = 140f, panelW = 170f,
+                titleTop = 14f, panelTop = 80f, panelH = 200f, menuHintUp = 26f, menuHintRight = 14f,
+                bandTop = 10f, bandH = 60f, notifGap = 14f, notifRowH = 42f, notifMaxRows = 3,
+            )
+            val COMPACT = Dims(
+                w = 240f, h = 320f, statusH = 24f, softH = 26f,
+                dockCircle = 38f, dockPitch = 52f, dockPitch3 = 64f, dockGap = 3f, dockLabelH = 10f, dockPad = 8f,
+                cardH = 84f, hintGap = 11f, hintH = 14f, colInset = 26f, barsX = 6f,
+                ringCx = -38f, ringCy = 24f + 135f, ringR = 100f, ringSmall = 34f, ringBig = 48f,
+                panelLeft = 100f, panelW = 130f,
+                titleTop = 10f, panelTop = 50f, panelH = 160f, menuHintUp = 28f, menuHintRight = 8f,
+                bandTop = 8f, bandH = 46f, notifGap = 8f, notifRowH = 32f, notifMaxRows = 3,
+            )
+        }
+    }
 
     companion object {
-        const val W = 320f
-        const val H = 480f
-        const val STATUS_H = 34f
-        const val SOFT_H = 36f
-        const val DOCK_CIRCLE = 52f
-        const val DOCK_PITCH = 66f
-        const val CARD_H = 128f
         const val SETTINGS_PER_PAGE = 4
-
-        // Menu ring: centre off-screen to the left, 22 degrees between items.
-        const val RING_CX = -50f
-        const val RING_CY = STATUS_H + 190f
-        const val RING_R = 140f
         const val RING_STEP_DEG = 22.0
-        const val RING_SMALL = 42f
-        const val RING_BIG = 66f
-        const val PANEL_LEFT = 140f
-        const val PANEL_W = 170f
+    }
+
+    private var d = Dims.LARGE
+    private val W get() = d.w
+    private val H get() = d.h
+    private val STATUS_H get() = d.statusH
+    private val SOFT_H get() = d.softH
+    private val DOCK_CIRCLE get() = d.dockCircle
+    private val DOCK_PITCH get() = d.dockPitch
+    private val CARD_H get() = d.cardH
+    private val RING_CX get() = d.ringCx
+    private val RING_CY get() = d.ringCy
+    private val RING_R get() = d.ringR
+    private val RING_SMALL get() = d.ringSmall
+    private val RING_BIG get() = d.ringBig
+    private val PANEL_LEFT get() = d.panelLeft
+    private val PANEL_W get() = d.panelW
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        d = if (w >= Dims.LARGE.w && h >= Dims.LARGE.h) Dims.LARGE else Dims.COMPACT
+        screen.set(0f, 0f, W, H)
+        previewBmp = null
     }
 
     var mode = Mode.IDLE
@@ -79,8 +127,6 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
 
     /** Apps on the ring. */
     var ringApps: List<AppEntry> = emptyList()
-        private set
-    var ring = Ring.ALL
         private set
 
     /** Index of the selected app. */
@@ -106,6 +152,14 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
         set(v) { field = v; invalidate() }
     /** Centre soft-key label on sub pages ("Pick", or "OK" on the password page). */
     var settingsOk = "Pick"
+        set(v) { field = v; invalidate() }
+    /** Left soft-key label on sub pages ("Delete" on the password page, else none). */
+    var settingsLeft = ""
+        set(v) { field = v; invalidate() }
+    /** Main settings page soft keys: OK ("Save", or "Edit" on rows that open a page) and Back ("Cancel" or "Back"). */
+    var settingsMainOk = "Save"
+        set(v) { field = v; invalidate() }
+    var settingsMainBack = "Cancel"
         set(v) { field = v; invalidate() }
     /** Helper lines under the rows on a sub page (the password page); empty = none. */
     var settingsHelp: List<String> = emptyList()
@@ -145,10 +199,9 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
         turnBy(d)
     }
 
-    fun setRing(apps: List<AppEntry>, kind: Ring, select: Int = 0) {
+    fun setRing(apps: List<AppEntry>, select: Int = 0) {
         anim?.cancel()
         ringApps = apps
-        ring = kind
         selected = if (apps.isEmpty()) 0 else select.coerceIn(0, apps.size - 1)
         ringPos = selected.toFloat(); ringTarget = ringPos
         invalidate()
@@ -196,6 +249,7 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
     }
 
     override fun onDraw(c: Canvas) {
+        theme.compact = d === Dims.COMPACT  // themes are shared and can be swapped, so set it every frame
         val s = maxOf(1, minOf((width / W).toInt(), (height / H).toInt())).toFloat()
         c.save()
         c.translate(((width - W * s) / 2).toInt().toFloat(), ((height - H * s) / 2).toInt().toFloat())
@@ -215,6 +269,8 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
     }
 
     private var notifFirst = 0
+    /** First visible row on the keys page when it scrolls. */
+    private var keysFirst = 0
 
     /** Settings > Animations. Off = themes draw still frames. */
     var animations = true
@@ -236,40 +292,44 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
         val st = idle
         val softTop = H - SOFT_H
 
-        // Dock row: circles, 4px gap, 13px label line, 14px bottom padding.
-        val dockTop = softTop - 14 - 13 - 4 - DOCK_CIRCLE
+        // Dock row: circles, gap, label line, bottom padding.
+        val dockTop = softTop - d.dockPad - d.dockLabelH - d.dockGap - DOCK_CIRCLE
         val moving = live && motionAllowed()
         val animated = theme.drawIdleScene(c, RectF(0f, STATUS_H, W, softTop), dockTop - 10, SystemClock.uptimeMillis(), moving)
         removeCallbacks(sceneFrame)
         if (animated && moving && isShown) postDelayed(sceneFrame, 66)
 
-        theme.drawSoftKeys(c, RectF(0f, softTop, W, H), "Apps", if (st.notifFocus >= 0) "Open" else "Jump", "Keys")
+        theme.drawSoftKeys(c, RectF(0f, softTop, W, H), "Apps", if (st.notifFocus >= 0) "Open" else "Jump", if (st.notifFocus >= 0) "Back" else softLabel(st.rightKey))
         val n = st.dock.size.coerceAtMost(4)
-        val pitch = if (n <= 3) 84f else DOCK_PITCH
+        val pitch = if (n <= 3) d.dockPitch3 else DOCK_PITCH
         val x0 = W / 2 - (n - 1) * pitch / 2
         for (i in 0 until n) {
             val app = st.dock[i]
             val cx = x0 + i * pitch
             theme.drawAppCircle(c, cx, dockTop + DOCK_CIRCLE / 2, DOCK_CIRCLE, app, false)
-            theme.drawAppLabel(c, cx, dockTop + DOCK_CIRCLE + 4, app.shortLabel)
+            theme.drawAppLabel(c, cx, dockTop + DOCK_CIRCLE + d.dockGap, app.shortLabel)
         }
 
         if (st.notifs.isNotEmpty()) { drawNotifCentre(c, st, dockTop); return }
 
         // Middle area: clock card + hint, with side bars, centred between strip and dock.
         val midCy = (STATUS_H + dockTop) / 2
-        val stackH = CARD_H + 18 + 19
+        val hint = theme.showIdleHint
+        val stackH = CARD_H + d.hintGap + d.hintH  // same spot with or without the hint (Christmas hides it)
         val cardTop = Math.round(midCy - stackH / 2).toFloat()
         val barsTop = Math.round(midCy - 59 / 2f).toFloat()
-        theme.drawSideBars(c, 10f, barsTop, st.signalBars, false, PixelIcons.antenna)
-        theme.drawSideBars(c, W - 10, barsTop, st.batteryBars, true, PixelIcons.battery)
+        theme.drawSideBars(c, d.barsX, barsTop, st.signalBars, false, PixelIcons.antenna)
+        theme.drawSideBars(c, W - d.barsX, barsTop, st.batteryBars, true, PixelIcons.battery)
 
-        val colLeft = 32f; val colRight = W - 32
+        val colLeft = d.colInset; val colRight = W - d.colInset
         val cw = theme.clockCardWidth(st.time, st.weekday, colRight - colLeft)
         val cl = Math.round(W / 2 - cw / 2).toFloat()
         theme.drawClockCard(c, RectF(cl, cardTop, cl + cw, cardTop + CARD_H), st.time, st.weekday)
-        if (theme.showIdleHint) theme.drawHint(c, W / 2, cardTop + CARD_H + 18 + 9.5f, st.hint)
+        if (hint) theme.drawHint(c, W / 2, cardTop + CARD_H + d.hintGap + d.hintH / 2, st.hint)
     }
+
+    /** Soft-key labels are short: long app names are cut to 8 characters with a dot. */
+    private fun softLabel(s: String) = if (s.length > 9) s.take(8).trimEnd() + "." else s
 
     override fun onDetachedFromWindow() {
         removeCallbacks(sceneFrame)
@@ -278,14 +338,19 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
 
     /** Compact clock band at the top, notification list in the middle. */
     private fun drawNotifCentre(c: Canvas, st: IdleState, dockTop: Float) {
-        val band = RectF(32f, STATUS_H + 10, W - 32, STATUS_H + 70)
-        theme.drawSideBars(c, 10f, band.centerY() - 59 / 2f, st.signalBars, false, PixelIcons.antenna)
-        theme.drawSideBars(c, W - 10, band.centerY() - 59 / 2f, st.batteryBars, true, PixelIcons.battery)
+        val band = RectF(d.colInset, STATUS_H + d.bandTop, W - d.colInset, STATUS_H + d.bandTop + d.bandH)
+        val barsTop = Math.round(band.centerY() - 59 / 2f).toFloat()
+        theme.drawSideBars(c, d.barsX, barsTop, st.signalBars, false, PixelIcons.antenna)
+        theme.drawSideBars(c, W - d.barsX, barsTop, st.batteryBars, true, PixelIcons.battery)
         theme.drawClockBand(c, band, st.time, st.weekday)
 
-        val panel = RectF(10f, band.bottom + 14, W - 14, dockTop - 14)
-        val rowH = 42f
-        val visible = ((panel.height() - 12) / rowH).toInt().coerceAtLeast(1)
+        val rowH = d.notifRowH
+        val panelTop = band.bottom + d.notifGap
+        val visible = ((dockTop - d.notifGap - panelTop - 12) / rowH).toInt().coerceIn(1, d.notifMaxRows)
+        // Just tall enough for its rows, so the scenery above the dock (Christmas tree, presents, snow)
+        // stays visible.
+        val panelBottom = panelTop + 12 + visible * rowH
+        val panel = RectF(10f, panelTop, W - 14, panelBottom)
         val total = st.notifs.size
         val focus = st.notifFocus
         if (focus < 0) notifFirst = 0
@@ -307,17 +372,27 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
     private fun drawSettings(c: Canvas) {
         val softTop = H - SOFT_H
         if (settingsKeysPage) {
-            theme.drawSoftKeys(c, RectF(0f, softTop, W, H), "Back", settingsOk, "")
+            theme.drawSoftKeys(c, RectF(0f, softTop, W, H), settingsLeft, settingsOk, "Back")
+            // Rows scroll when they don't all fit (12 key rows on the TT290); the window follows the selection.
+            val rowH = if (d === Dims.COMPACT) 24f else 28f
+            val step = rowH + if (d === Dims.COMPACT) 3 else 5
             var top = STATUS_H + 6
-            settingRows.forEachIndexed { i, (label, value) ->
-                theme.drawSettingRow(c, RectF(10f, top, W - 14, top + 28), label, value, i == settingSel)
-                top += 33
+            val helpH = if (settingsHelp.isEmpty()) 0f else 18f + 24f * settingsHelp.size
+            val fit = ((softTop - 6 - top - helpH + (step - rowH)) / step).toInt().coerceAtLeast(1)
+            val total = settingRows.size
+            if (settingSel < keysFirst) keysFirst = settingSel
+            else if (settingSel >= keysFirst + fit) keysFirst = settingSel - fit + 1
+            keysFirst = keysFirst.coerceIn(0, (total - fit).coerceAtLeast(0))
+            for (i in keysFirst until minOf(total, keysFirst + fit)) {
+                val (label, value) = settingRows[i]
+                theme.drawSettingRow(c, RectF(10f, top, W - 14, top + rowH), label, value, i == settingSel)
+                top += step
             }
             var y = top + 18
             for (line in settingsHelp) { theme.drawHint(c, W / 2, y, line); y += 24 }
             return
         }
-        theme.drawSoftKeys(c, RectF(0f, softTop, W, H), "Cancel", "Save", "")
+        theme.drawSoftKeys(c, RectF(0f, softTop, W, H), "", settingsMainOk, settingsMainBack)
         // Pages of SETTINGS_PER_PAGE rows; the page follows the selection, so the preview stays big.
         val rowH = 32f
         val pages = (settingRows.size + SETTINGS_PER_PAGE - 1) / SETTINGS_PER_PAGE
@@ -351,8 +426,7 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
 
     private fun drawMenu(c: Canvas) {
         val softTop = H - SOFT_H
-        if (picking) theme.drawSoftKeys(c, RectF(0f, softTop, W, H), "Back", "Pick", "")
-        else theme.drawSoftKeys(c, RectF(0f, softTop, W, H), "Back", "Open", if (ring == Ring.ALL) "Keys" else "All")
+        theme.drawSoftKeys(c, RectF(0f, softTop, W, H), "", if (picking) "Pick" else "Open", "Back")
 
         theme.drawMenuBackground(c, RectF(0f, STATUS_H, W, softTop))
         val n = ringApps.size
@@ -386,10 +460,10 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
         }
 
         val app = ringApps[selected]
-        theme.drawTitlePill(c, PANEL_LEFT, STATUS_H + 14, W - PANEL_LEFT - 8, app.label)
-        val panel = RectF(PANEL_LEFT, STATUS_H + 80, PANEL_LEFT + PANEL_W, STATUS_H + 280)
+        theme.drawTitlePill(c, PANEL_LEFT, STATUS_H + d.titleTop, W - PANEL_LEFT - 8, app.label)
+        val panel = RectF(PANEL_LEFT, STATUS_H + d.panelTop, PANEL_LEFT + PANEL_W, STATUS_H + d.panelTop + d.panelH)
         theme.drawArtPanel(c, panel, app)
-        theme.drawMenuHint(c, W - 14, softTop - 14 - 12, when {
+        theme.drawMenuHint(c, W - d.menuHintRight, softTop - d.menuHintUp, when {
             search.isNotEmpty() -> "Find $search"
             picking -> app.note ?: "Press OK to pick!"
             else -> app.tagline

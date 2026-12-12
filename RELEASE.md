@@ -15,9 +15,8 @@
 |---|---|---|
 | GitHub Releases | Us (release key) | Attach the signed APK to a tag. Users can follow updates with Obtainium. |
 | IzzyOnDroid | Us (takes the APK from GitHub Releases) | Shows in the F-Droid app. Same key as GitHub. |
-| Main F-Droid | F-Droid, from source | F-Droid's own key unless builds are reproducible. Review takes weeks to months. |
 
-Order: GitHub Releases, then IzzyOnDroid, then main F-Droid later.
+Order: GitHub Releases, then IzzyOnDroid. Main F-Droid isn't an option: it doesn't accept AI-generated code.
 
 ## One-time: signing key
 
@@ -72,8 +71,4 @@ The release has a new app ID, so it installs next to the old `com.tt990.launcher
 
 ## IzzyOnDroid
 
-After the GitHub release is up, open a request at the IzzyOnDroid repo (gitlab.com/IzzyOnDroid/repo, "Inclusion request" issue) with the GitHub link. Requirements already met: open-source licence, APK on GitHub Releases, no proprietary libraries, no tracking, no dependency-info blob in the APK.
-
-## Main F-Droid (later)
-
-Open a request or merge request in the fdroiddata repo with a build recipe. Optionally set up reproducible builds so F-Droid ships our signed APK.
+After the GitHub release is up, open a request at the IzzyOnDroid repo (codeberg.org/IzzyOnDroid/repodata, "app-inclusion-request" issue template; the old GitLab repo is archived) with the GitHub link. The template includes an LLM check: say the code is largely AI-written, as in the README's "How it was made". Requirements already met: open-source licence, APK on GitHub Releases, no proprietary libraries, no tracking, no dependency-info blob in the APK.

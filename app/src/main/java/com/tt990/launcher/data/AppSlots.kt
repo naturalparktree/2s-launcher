@@ -53,12 +53,13 @@ class AppSlots(private val ctx: Context) {
     var keySlots: List<AppEntry?> = emptyList(); private set
     /** Apps on the 3 hardware shortcut keys; shown on the idle screen. */
     var dock: List<AppEntry> = emptyList(); private set
-    /** Every app with a key: keypad 1-9, then the shortcut keys. */
-    val keyed: List<AppEntry> get() = slots + dock.filter { d -> slots.none { it.component == d.component } }
 
     /** Saved tokens: 9 keypad slots and 3 shortcut keys. "" = empty. */
     var slotTokens: List<String> = emptyList(); private set
     var dockTokens: List<String> = emptyList(); private set
+    /** Right soft key on the idle screen: a token like the keypad slots. "" (default) = nothing. */
+    var rightToken: String = ""; private set
+    var rightKey: AppEntry? = null; private set
 
     private var launchable: Set<ComponentName> = emptySet()
     private var roles: Map<Role, ComponentName> = emptyMap()
@@ -78,6 +79,13 @@ class AppSlots(private val ctx: Context) {
         keySlots = slotTokens.map { entryFor(it) }
         slots = keySlots.filterNotNull()
         dock = dockTokens.mapNotNull { entryFor(it) }
+        rightToken = prefs.getString(KEY_RIGHT, "") ?: ""
+        rightKey = entryFor(rightToken)
+    }
+
+    fun saveRight(token: String) {
+        prefs.edit().putString(KEY_RIGHT, token).apply()
+        load()
     }
 
     private fun List<String>.padTo(n: Int) = (this + List(n) { "" }).take(n)
@@ -193,6 +201,7 @@ class AppSlots(private val ctx: Context) {
     companion object {
         private const val KEY_SLOTS = "slots_v3"
         private const val KEY_DOCK = "dock_v2"
+        private const val KEY_RIGHT = "right_key"
 
         /** Keys 1-9. */
         val DEFAULT_SLOTS = listOf(

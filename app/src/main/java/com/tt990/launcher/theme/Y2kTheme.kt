@@ -73,11 +73,11 @@ class Y2kTheme(fonts: Fonts) : PixelKit(fonts) {
     private fun titleBar(c: Canvas, r: RectF, text: String) {
         shaded.shader = titleGradient(r); c.drawRect(r, shaded); shaded.shader = null
         val p = font(fonts.pixelifyBold, 11f, WHITE)
-        c.drawText(text, r.left + 4, capBaseline(p, r.centerY()), p)
+        txt(c, text, r.left + 4, capBaseline(p, r.centerY()), p)
         val b = RectF(r.right - 16, r.centerY() - 6, r.right - 2, r.centerY() + 6)
         raised(c, b)
         val xp = font(fonts.pixelifyBold, 9f, BLACK).apply { textAlign = Paint.Align.CENTER }
-        c.drawText("x", b.centerX(), capBaseline(xp, b.centerY()), xp)
+        txt(c, "x", b.centerX(), capBaseline(xp, b.centerY()), xp)
     }
 
     /** Night sky with two grids of stars. */
@@ -113,9 +113,9 @@ class Y2kTheme(fonts: Fonts) : PixelKit(fonts) {
     private fun glitter(c: Canvas, s: String, x: Float, y: Float, size: Float, align: Paint.Align, color: Int = pal.glitter) {
         glow.typeface = fonts.snigletBold; glow.textSize = size; glow.textAlign = align
         glow.color = color
-        glow.setShadowLayer(size * 0.28f, 0f, 0f, pal.glow2); c.drawText(s, x, y, glow)
-        glow.setShadowLayer(size * 0.16f, 0f, 0f, pal.glow1); c.drawText(s, x, y, glow)
-        glow.setShadowLayer(size * 0.05f, 0f, 0f, WHITE); c.drawText(s, x, y, glow)
+        glow.setShadowLayer(size * 0.28f, 0f, 0f, pal.glow2); txt(c, s, x, y, glow)
+        glow.setShadowLayer(size * 0.16f, 0f, 0f, pal.glow1); txt(c, s, x, y, glow)
+        glow.setShadowLayer(size * 0.05f, 0f, 0f, WHITE); txt(c, s, x, y, glow)
         glow.clearShadowLayer()
     }
 
@@ -125,19 +125,19 @@ class Y2kTheme(fonts: Fonts) : PixelKit(fonts) {
     }
 
     /** Magenta marquee strip with right-aligned text. */
-    private fun marquee(c: Canvas, r: RectF, text: String) {
+    private fun marquee(c: Canvas, r: RectF, text: String, size: Float = 11f) {
         crisp.color = pal.marqueeFg; c.drawRect(r, crisp)
         crisp.color = pal.marqueeBg; c.drawRect(r.left + 2, r.top + 2, r.right - 2, r.bottom - 2, crisp)
-        val p = font(fonts.snigletBold, 11f, pal.marqueeFg).apply { textAlign = Paint.Align.RIGHT }
+        val p = font(fonts.snigletBold, size, pal.marqueeFg).apply { textAlign = Paint.Align.RIGHT }
         c.save(); c.clipRect(r.left + 2, r.top, r.right - 2, r.bottom)
-        c.drawText(text, r.right - 6, capBaseline(p, r.centerY()), p)
+        txt(c, text, r.right - 6, capBaseline(p, r.centerY()), p)
         c.restore()
     }
 
     private fun deskText(c: Canvas, s: String, x: Float, y: Float, p: Paint) {
         val col = p.color
-        p.color = pal.deskShadow; c.drawText(s, x + 1, y + 1, p)
-        p.color = col; c.drawText(s, x, y, p)
+        p.color = pal.deskShadow; txt(c, s, x + 1, y + 1, p)
+        p.color = col; txt(c, s, x, y, p)
     }
 
     // ---- CarouselTheme ----
@@ -167,14 +167,14 @@ class Y2kTheme(fonts: Fonts) : PixelKit(fonts) {
         val bar = RectF(r.left + 3, r.top + 3, r.right - 3, r.bottom - 3)
         shaded.shader = titleGradient(bar); c.drawRect(bar, shaded); shaded.shader = null
         val cy = bar.centerY()
-        pixelIcon(c, PixelIcons.spider, bar.left + 7, Math.round(cy - 7).toFloat(), 2, WHITE, WHITE)
-        icons.forEachIndexed { i, g -> pixelIcon(c, g, bar.left + 31 + i * 18, Math.round(cy - 7).toFloat(), 2, WHITE, pal.title1) }
+        pixelIcon(c, PixelIcons.spider, bar.left + sz(7f, 4f), Math.round(cy - 7).toFloat(), 2, WHITE, WHITE)
+        icons.forEachIndexed { i, g -> pixelIcon(c, g, bar.left + sz(31f, 24f) + i * sz(18f, 16f), Math.round(cy - 7).toFloat(), 2, WHITE, pal.title1) }
         val b = RectF(bar.right - 18, cy - 7, bar.right - 3, cy + 7)
         raised(c, b)
         val xp = font(fonts.pixelifyBold, 10f, BLACK).apply { textAlign = Paint.Align.CENTER }
-        c.drawText("x", b.centerX(), capBaseline(xp, b.centerY()), xp)
-        val t = font(fonts.pixelifyBold, 13f, WHITE).apply { textAlign = Paint.Align.RIGHT }
-        c.drawText(dateTime, b.left - 8, capBaseline(t, cy), t)
+        txt(c, "x", b.centerX(), capBaseline(xp, b.centerY()), xp)
+        val t = font(fonts.silkscreen, sz(11f, 9f), WHITE).apply { textAlign = Paint.Align.RIGHT }
+        txt(c, dateTime, b.left - sz(8f, 5f), capBaseline(t, cy), t)
     }
 
     override fun drawSoftKeys(c: Canvas, r: RectF, left: String, center: String, right: String) {
@@ -182,8 +182,8 @@ class Y2kTheme(fonts: Fonts) : PixelKit(fonts) {
         crisp.color = WHITE; c.drawRect(r.left, r.top, r.right, r.top + 2, crisp)
         val gap = 5f
         val w = (r.width() - 6 - gap * 2) / 3
-        val top = r.top + 5; val bottom = r.bottom - 4
-        val p = font(fonts.pixelifyBold, 13f, BLACK).apply { textAlign = Paint.Align.CENTER }
+        val top = r.top + sz(5f, 4f); val bottom = r.bottom - sz(4f, 3f)
+        val p = font(fonts.pixelifyBold, sz(13f, 11f), BLACK).apply { textAlign = Paint.Align.CENTER }
         listOf(left, center, right).forEachIndexed { i, label ->
             if (label.isEmpty()) return@forEachIndexed
             val b = RectF(r.left + 3 + i * (w + gap), top, r.left + 3 + i * (w + gap) + w, bottom)
@@ -197,13 +197,13 @@ class Y2kTheme(fonts: Fonts) : PixelKit(fonts) {
             } else raised(c, b)
             var tx = b.centerX()
             if (i == 0) {
-                val hw = 13f
+                val hw = sz(13f, 10f)
                 val total = hw + 4 + p.measureText(label)
                 val hx = b.centerX() - total / 2
-                heart(c, hx, b.centerY() - 6, hw)
+                heart(c, hx, b.centerY() - hw / 2, hw)
                 tx = hx + hw + 4 + p.measureText(label) / 2
             }
-            c.drawText(label, tx, capBaseline(p, b.centerY()), p)
+            txt(c, label, tx, capBaseline(p, b.centerY()), p)
         }
     }
 
@@ -211,13 +211,26 @@ class Y2kTheme(fonts: Fonts) : PixelKit(fonts) {
 
     override fun drawClockCard(c: Canvas, r: RectF, time: String, weekday: String) {
         raised(c, r)
+        if (compact) {
+            // 84px window: 14px title bar, slim marquee, smaller glitter time, weekday at the bottom.
+            titleBar(c, RectF(r.left + 3, r.top + 3, r.right - 3, r.top + 17), "Welcome")
+            val pane = sunken(c, RectF(r.left + 3, r.top + 19, r.right - 3, r.bottom - 3))
+            starfield(c, pane)
+            marquee(c, RectF(pane.left + 3, pane.top + 3, pane.right - 3, pane.top + 15), "★ ☆ WeLcOmE bAcK ☆", 9f)
+            glitter(c, time, pane.centerX(), capBase(30f, true, pane.top + 32), 30f, Paint.Align.CENTER)
+            val dp = font(fonts.snigletBold, 10f, pal.date).apply { textAlign = Paint.Align.CENTER }
+            txt(c, "~*~ $weekday ~*~", pane.centerX(), capBaseline(dp, pane.bottom - 8), dp)
+            sparkle(c, pane.left + 16, pane.top + 28, 10f, WHITE)
+            sparkle(c, pane.right - 16, pane.top + 40, 8f, pal.star)
+            return
+        }
         titleBar(c, RectF(r.left + 4, r.top + 4, r.right - 4, r.top + 20), "Welcome")
         val pane = sunken(c, RectF(r.left + 4, r.top + 23, r.right - 4, r.bottom - 4))
         starfield(c, pane)
         marquee(c, RectF(pane.left + 4, pane.top + 4, pane.right - 4, pane.top + 21), "★ ☆ WeLcOmE bAcK ☆")
         glitter(c, time, pane.centerX(), capBase(46f, true, pane.top + 50), 46f, Paint.Align.CENTER)
         val dp = font(fonts.snigletBold, 12f, pal.date).apply { textAlign = Paint.Align.CENTER }
-        c.drawText("~*~ $weekday ~*~", pane.centerX(), capBaseline(dp, pane.bottom - 11), dp)
+        txt(c, "~*~ $weekday ~*~", pane.centerX(), capBaseline(dp, pane.bottom - 11), dp)
         sparkle(c, pane.left + 26, pane.top + 40, 14f, WHITE)
         sparkle(c, pane.right - 24, pane.top + 72, 10f, pal.star)
     }
@@ -238,13 +251,14 @@ class Y2kTheme(fonts: Fonts) : PixelKit(fonts) {
     }
 
     override fun drawHint(c: Canvas, cx: Float, cy: Float, text: String) {
-        val p = font(fonts.pixelifyBold, 12f, BLACK).apply { textAlign = Paint.Align.CENTER }
-        val w = p.measureText(text) + 22
-        val r = RectF(cx - w / 2, cy - 12, cx + w / 2, cy + 12)
+        val p = font(fonts.pixelifyBold, sz(12f, 10f), BLACK).apply { textAlign = Paint.Align.CENTER }
+        val w = p.measureText(text) + sz(22f, 16f)
+        val hh = sz(12f, 9f)
+        val r = RectF(cx - w / 2, cy - hh, cx + w / 2, cy + hh)
         fill.color = Color.argb(64, 0, 0, 0); c.drawRoundRect(r.left + 2, r.top + 2, r.right + 2, r.bottom + 2, 6f, 6f, fill)
         fill.color = TOOLTIP; c.drawRoundRect(r, 6f, 6f, fill)
         stroke.color = BLACK; stroke.strokeWidth = 1f; c.drawRoundRect(r.left + 0.5f, r.top + 0.5f, r.right - 0.5f, r.bottom - 0.5f, 6f, 6f, stroke)
-        c.drawText(text, cx, capBaseline(p, cy), p)
+        txt(c, text, cx, capBaseline(p, cy), p)
     }
 
     override fun drawAppCircle(c: Canvas, cx: Float, cy: Float, diameter: Float, app: AppEntry, selected: Boolean) {
@@ -272,20 +286,21 @@ class Y2kTheme(fonts: Fonts) : PixelKit(fonts) {
     }
 
     override fun drawAppLabel(c: Canvas, cx: Float, top: Float, text: String) {
-        val p = font(fonts.pixelifyBold, 11f, WHITE).apply { textAlign = Paint.Align.CENTER }
+        val p = font(fonts.pixelifyBold, sz(11f, 9f), WHITE).apply { textAlign = Paint.Align.CENTER }
         var s = text
-        while (s.length > 3 && p.measureText(s) > 78) s = s.dropLast(1)
+        val max = sz(78f, 58f)
+        while (s.length > 3 && p.measureText(s) > max) s = s.dropLast(1)
         if (s != text) s = s.dropLast(1) + "."
-        deskText(c, s, cx, capBaseline(p, top + 6), p)
+        deskText(c, s, cx, capBaseline(p, top + sz(6f, 5f)), p)
     }
 
     override fun drawClockBand(c: Canvas, r: RectF, time: String, weekday: String) {
         raised(c, r)
         val pane = sunken(c, RectF(r.left + 4, r.top + 4, r.right - 4, r.bottom - 4))
         starfield(c, pane)
-        glitter(c, time, pane.left + 12, capBase(30f, true, pane.centerY()), 30f, Paint.Align.LEFT)
-        val dp = font(fonts.snigletBold, 13f, pal.date).apply { textAlign = Paint.Align.RIGHT }
-        c.drawText("~*~ $weekday", pane.right - 10, capBaseline(dp, pane.centerY()), dp)
+        glitter(c, time, pane.left + sz(12f, 6f), capBase(sz(30f, 22f), true, pane.centerY()), sz(30f, 22f), Paint.Align.LEFT)
+        val dp = font(fonts.snigletBold, sz(13f, 10f), pal.date).apply { textAlign = Paint.Align.RIGHT }
+        txt(c, "~*~ $weekday", pane.right - sz(10f, 5f), capBaseline(dp, pane.centerY()), dp)
     }
 
     override fun drawNotifPanel(c: Canvas, r: RectF, first: Int, visible: Int, total: Int) {
@@ -305,16 +320,16 @@ class Y2kTheme(fonts: Fonts) : PixelKit(fonts) {
         val fg = if (selected) WHITE else BLACK
         if (selected) { shaded.shader = titleGradient(r); c.drawRect(r, shaded); shaded.shader = null }
         val cy = r.centerY()
-        if (app != null) drawAppCircle(c, r.left + 20, cy - 1, 30f, app, false)
-        val x = r.left + 42
-        val tp = font(fonts.pixelifyMedium, 11f, fg).apply { textAlign = Paint.Align.RIGHT }
+        if (app != null) drawAppCircle(c, r.left + sz(20f, 16f), cy - 1, sz(30f, 28f), app, false)
+        val x = r.left + sz(42f, 34f)
+        val tp = font(fonts.pixelifyMedium, sz(11f, 9f), fg).apply { textAlign = Paint.Align.RIGHT }
         val tw = if (time.isEmpty()) 0f else tp.measureText(time) + 6
-        c.drawText(time, r.right - 8, capBaseline(tp, cy - 8), tp)
-        val hp = font(fonts.pixelifyBold, 13f, fg)
-        c.drawText(ellipsize(hp, title, r.right - 8 - tw - x), x, capBaseline(hp, cy - 8), hp)
+        txt(c, time, r.right - 8, capBaseline(tp, cy - sz(8f, 7f)), tp)
+        val hp = font(fonts.pixelifyBold, sz(13f, 11f), fg)
+        txt(c, ellipsize(hp, title, r.right - 8 - tw - x), x, capBaseline(hp, cy - sz(8f, 7f)), hp)
         if (text.isNotEmpty()) {
-            val bp = font(fonts.pixelifyMedium, 12f, fg)
-            c.drawText(ellipsize(bp, text, r.right - 8 - x), x, capBaseline(bp, cy + 9), bp)
+            val bp = font(fonts.pixelifyMedium, sz(12f, 10f), fg)
+            txt(c, ellipsize(bp, text, r.right - 8 - x), x, capBaseline(bp, cy + sz(9f, 7f)), bp)
         }
     }
 
@@ -324,7 +339,7 @@ class Y2kTheme(fonts: Fonts) : PixelKit(fonts) {
         val r = RectF(cx - w / 2, cy - 30, cx + w / 2, cy + 30)
         raised(c, r)
         titleBar(c, RectF(r.left + 4, r.top + 4, r.right - 4, r.top + 20), "2s launcher")
-        c.drawText(text, cx, capBaseline(p, cy + 10), p)
+        txt(c, text, cx, capBaseline(p, cy + 10), p)
     }
 
     override fun drawSettingRow(c: Canvas, r: RectF, label: String, value: String, selected: Boolean) {
@@ -335,9 +350,9 @@ class Y2kTheme(fonts: Fonts) : PixelKit(fonts) {
         } else raised(c, r)
         val cy = r.centerY()
         val lp = font(fonts.pixelifyMedium, 12f, fg)
-        c.drawText(label, r.left + 10, capBaseline(lp, cy), lp)
+        txt(c, label, r.left + 10, capBaseline(lp, cy), lp)
         val vp = font(fonts.pixelifyBold, 14f, fg).apply { textAlign = Paint.Align.RIGHT }
-        c.drawText(ellipsize(vp, value, r.width() * 0.6f), r.right - 10, capBaseline(vp, cy), vp)
+        txt(c, ellipsize(vp, value, r.width() * 0.6f), r.right - 10, capBaseline(vp, cy), vp)
     }
 
     override fun drawPreviewFrame(c: Canvas, r: RectF) {
@@ -346,11 +361,11 @@ class Y2kTheme(fonts: Fonts) : PixelKit(fonts) {
     }
 
     override fun drawTitlePill(c: Canvas, left: Float, top: Float, maxWidth: Float, text: String) {
-        var size = 24f
+        var size = sz(24f, 18f)
         val s = "~*~ $text ~*~"
         val p = font(fonts.snigletBold, size, 0)
-        while (p.measureText(s) > maxWidth - 6 && size > 11f) { size -= 1f; p.textSize = size }
-        glitter(c, s, left, capBase(size, true, top + 17), size, Paint.Align.LEFT)
+        while (p.measureText(s) > maxWidth - 6 && size > 10f) { size -= 1f; p.textSize = size }
+        glitter(c, s, left, capBase(size, true, top + sz(17f, 13f)), size, Paint.Align.LEFT)
     }
 
     override fun drawArtPanel(c: Canvas, r: RectF, app: AppEntry) {
@@ -360,19 +375,23 @@ class Y2kTheme(fonts: Fonts) : PixelKit(fonts) {
         stroke.pathEffect = null
         val hw = r.width() - 26
         heart(c, r.centerX() - hw / 2, r.centerY() - hw * 22 / 24 / 2, hw)
-        val scale = 5
+        val scale = sz(5, 4)
         val size = 12f * scale
         val x = Math.round(r.centerX() - size / 2).toFloat()
-        val y = Math.round(r.centerY() - size / 2 + 6).toFloat()
+        val y = Math.round(r.centerY() - size / 2 + sz(6f, 4f)).toFloat()
         appIcon(c, app, x, y, scale, WHITE, pal.heartDark)
         sparkle(c, r.right - 20, r.top + 20, 20f, WHITE)
         sparkle(c, r.left + 18, r.bottom - 22, 13f, pal.star)
     }
 
     override fun drawMenuHint(c: Canvas, right: Float, cy: Float, text: String) {
-        val p = font(fonts.snigletBold, 11f, 0)
+        val size = sz(11f, 9f)
+        val p = font(fonts.snigletBold, size, 0)
         val s = "★ ☆ $text ☆ ★"
-        val w = maxOf(p.measureText(s) + 16, 172f)
-        marquee(c, RectF(right + 6 - w, cy - 10, right + 6, cy + 10), s)
+        val w = maxOf(p.measureText(s) + 16, sz(172f, 128f))
+        val hh = sz(10f, 8f)
+        // Compact: keep the right edge on screen.
+        val rr = if (compact) right else right + 6
+        marquee(c, RectF(rr - w, cy - hh, rr, cy + hh), s, size)
     }
 }

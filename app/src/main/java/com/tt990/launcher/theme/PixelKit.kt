@@ -11,6 +11,12 @@ import com.tt990.launcher.data.Role
 
 /** Shared drawing helpers for pixel-art themes (2b Pixel, 2c LCD, ...). */
 abstract class PixelKit(protected val fonts: Fonts) : CarouselTheme {
+    override var compact = false
+
+    /** [large] on the TT990, [small] on compact screens. */
+    protected fun sz(large: Float, small: Float) = if (compact) small else large
+    protected fun sz(large: Int, small: Int) = if (compact) small else large
+
     protected val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     protected val crisp = Paint().apply { isAntiAlias = false }
     protected val bmpPaint = Paint().apply { isFilterBitmap = false; isAntiAlias = false }
@@ -113,6 +119,50 @@ abstract class PixelKit(protected val fonts: Fonts) : CarouselTheme {
             }
         }
     }
+
+    /**
+     * Draws text like Canvas.drawText. In Pixelify, only "2" and "5" are replaced: the font's own 2 (bottom
+     * curl) and 5 (S-like) read as 8s at small sizes. The replacements sit on Pixelify's pixel grid
+     * (91 units, 7 cells tall), use the same anti-aliased paint and stroke weight, and keep the glyph's
+     * advance, so widths, alignment and ellipsizing don't change. Other fonts and digits are untouched.
+     */
+    protected fun txt(c: Canvas, s: String, x: Float, y: Float, p: Paint) {
+        val tf = p.typeface
+        if ((tf !== fonts.pixelifyBold && tf !== fonts.pixelifyMedium) || s.none { it == '2' || it == '5' }) {
+            c.drawText(s, x, y, p); return
+        }
+        val align = p.textAlign
+        var cx = when (align) { Paint.Align.RIGHT -> x - p.measureText(s); Paint.Align.CENTER -> x - p.measureText(s) / 2; else -> x }
+        p.textAlign = Paint.Align.LEFT
+        val k = p.textSize * 0.0915f                     // one font pixel (91.5 / 1000 em)
+        // Stroke growth with weight: 0 at 400, about a third of a pixel at 700.
+        val grow = if (tf === fonts.pixelifyBold) k * 0.3f else k * 0.1f
+        fill.color = p.color
+        var i = 0
+        while (i < s.length) {
+            var j = i
+            val special = s[i] == '2' || s[i] == '5'
+            while (j < s.length && (s[j] == '2' || s[j] == '5') == special) j++
+            val run = s.substring(i, j)
+            if (!special) { c.drawText(run, cx, y, p); cx += p.measureText(run) }
+            else for (ch in run) {
+                val adv = p.measureText(ch.toString())
+                val x0 = cx + 0.06f * p.textSize          // Pixelify's left bearing (60 units)
+                val top = y - 7 * k + 0.012f * p.textSize  // glyph spans -12..631 units
+                val rows = if (ch == '2') TWO else FIVE
+                for (row in 0 until 7) for (col in 0 until 5) if (rows[row][col] == '#') {
+                    val l = x0 + col * k - grow / 2; val t = top + row * k - grow / 2
+                    c.drawRect(l, t, l + k + grow, t + k + grow, fill)
+                }
+                cx += adv
+            }
+            i = j
+        }
+        p.textAlign = align
+    }
+
+    private val TWO = listOf(".###.", "#...#", "....#", "...#.", "..#..", ".#...", "#####")
+    private val FIVE = listOf("#####", "#....", "####.", "....#", "....#", "#...#", ".###.")
 
     /** Hook to recolour pixelated app icons (e.g. to 4 LCD shades). Return the pixel unchanged by default. */
     protected open fun mapPixel(argb: Int): Int = argb

@@ -1,19 +1,19 @@
 # 2s launcher
 
-A home-screen launcher for keypad flip phones, in the style of 2000s phones. Made for the **TTfone TT990** (Android 14, 320x480 screen, no touch needed). Everything works from the keys.
+A home-screen launcher for keypad flip phones, in the style of 2000s phones. Made for the **TTfone TT990** (Android 14, 320x480 screen) and the **TTfone TT290** (Android 13, 240x320 screen). No touch needed. Everything works from the keys.
 
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/01_pixel_idle.png" width="150" alt="Pixel theme"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/11_gloss_notifications.png" width="150" alt="Gloss theme with notifications"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/04_lcd_menu.png" width="150" alt="Vintage LCD app ring"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/08_y2k_menu.png" width="150" alt="Y2K Desktop app ring"> <img src="docs/themes/christmas.gif" width="150" alt="Christmas theme: Santa flying by">
 
 - Four themes, each with its own palettes: **Pixel**, **Vintage LCD**, **Gloss** and **Y2K Desktop**, plus a seasonal **Christmas** theme (Dec 1 to Jan 6). See every theme and palette in **[THEMES.md](THEMES.md)**.
 - Idle screen with a clock, date, signal and battery bars, unread texts and an optional notification list.
-- An app ring: every installed app A-Z, or only the apps on your keys.
+- An app ring with every installed app, A-Z.
 - Keys 1-9 open an app. Holding 1-9 calls a speed-dial contact.
 - Type to find, like texting (5 = J, 5 5 = K).
 - Key sounds: Keypad (dial tones), Beep, Chiptune, Bubble, Click.
 - Backup and restore of all settings to a file, optionally protected with a password.
 - No internet permission, no ads, no tracking. Fonts are bundled.
 
-It runs on other Android 14+ phones too, scaled to fit. Some phones send different key codes, so a few keys may not work as described.
+It runs on other Android 13+ phones too, scaled to fit. Some phones send different key codes, so a few keys may not work as described.
 
 ## Install
 
@@ -28,7 +28,7 @@ Full step-by-step guide, including the optional extras, updating and troubleshoo
 ## Keys
 
 **Home screen**
-- Left soft key or OK: all apps. Right soft key: the Keys ring (apps on keys 1-9 and the shortcut keys).
+- Left soft key or OK: all apps. Right soft key: an app or the torch of your choice (Settings > Keys > Right key; empty by default).
 - 1-9: open the app on that key. Hold 1-9: call its speed-dial contact.
 - `0`: Ring / Vibrate / Silent.
 - `*`: next palette. `#`: settings.
@@ -36,14 +36,14 @@ Full step-by-step guide, including the optional extras, updating and troubleshoo
 
 **App ring**
 - Up/Down turn the ring, Left/Right jump to the previous/next letter, OK opens.
-- Left soft key: back. Right soft key: switch between All and Keys.
-- In the All ring, type a name like a text message (5 = J, 5 5 = K, 0 = space).
+- Right soft key: back.
+- Type a name like a text message (5 = J, 5 5 = K, 0 = space).
 
 Call and End keys are never touched, so calls always work normally.
 
 ## Settings (`#`)
 
-Up/Down pick a row, Left/Right change it (with a live preview), OK saves, soft key cancels. Keys and Speed dial are saved as soon as you pick.
+Up/Down pick a row, Left/Right change it (with a live preview), OK saves, right soft key cancels. Keys and Speed dial are saved as soon as you pick.
 
 | Row | What it does |
 |---|---|
@@ -51,14 +51,14 @@ Up/Down pick a row, Left/Right change it (with a live preview), OK saves, soft k
 | Notifications | Show notifications on the home screen |
 | Key tones | Sound on each key press (quiet in Vibrate/Silent) |
 | Ringtone | Opens the phone's ringtone list |
-| Keys | Which app is on keys 1-9 and the 3 shortcut keys |
+| Keys | Which app is on keys 1-9, the right soft key, and the 3 shortcut keys (the TT290 has no shortcut keys; its home screen shows the apps on keys 1-3) |
 | Speed dial | Which contact holding 1-9 calls |
 | Backup | Save to `Download/2s-launcher-backup.json` (optional password), or Restore from it |
 | Christmas | Auto (Dec 1 to Jan 6), On or Off |
 | Animations | Moving scenery (Santa, snow) on or off |
 | Battery % | Show the battery percentage next to the date |
 
-Default keys: 1 Contacts, 2 WhatsApp, 3 Music, 4 Torch, 5 Camera, 6 Maps, 7 Clock, 8 Calendar, 9 Settings. Shortcut keys: Phone, WhatsApp, Camera. A key shows as empty if its app isn't installed.
+Default keys: 1 Contacts, 2 WhatsApp, 3 Music, 4 Torch, 5 Camera, 6 Maps, 7 Clock, 8 Calendar, 9 Settings. Shortcut keys (home screen apps): Phone, WhatsApp, Camera. A key shows as empty if its app isn't installed.
 
 ## Permissions
 
