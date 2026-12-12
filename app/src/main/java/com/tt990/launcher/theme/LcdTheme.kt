@@ -90,6 +90,28 @@ class LcdTheme(fonts: Fonts) : PixelKit(fonts) {
 
     override fun drawOverlay(c: Canvas, r: RectF) { c.drawRect(r, gridPaint) }
 
+    // Idle scenery (2c): a bird walks across under the strip, hopping, with an LCD ghosting trail.
+    private val BIRD = PixelIcon.parse("M2 2h4v3h-4z M5 1h2v2h-2z M0 1h1v1h-1z M1 2h1v1h-1z M3 5h1v2h-1z M5 5h1v2h-1z")
+    private val BIRD_BEAK = PixelIcon.parse("M7 2h1v1h-1z")
+    private val BIRD_EYE = PixelIcon.parse("M6 1h1v1h-1z")
+
+    override fun drawIdleScene(c: Canvas, r: RectF, groundTop: Float, timeMs: Long, moving: Boolean): Boolean {
+        if (notifsShown) return false   // the clock band sits there
+        val k = sz(3f, 2f)
+        val f = r.width() / 340f
+        val x = (-30f + 380f * stepped(phase(12000), 24)) * f
+        val hop = if (stepped(phase(500), 2) >= 0.5f) -2f * k / 3 else 0f
+        val y = r.top + sz(6f, 4f) + hop
+        val ink = Color.argb(26, Color.red(INK), Color.green(INK), Color.blue(INK))
+        val ink2 = Color.argb(51, Color.red(INK), Color.green(INK), Color.blue(INK))
+        sprite(c, BIRD, x - 4 * k, y, k, ink)    // ghosting: two fading copies behind
+        sprite(c, BIRD, x - 2 * k, y, k, ink2)
+        sprite(c, BIRD, x, y, k, INK)
+        sprite(c, BIRD_BEAK, x, y, k, L2)
+        sprite(c, BIRD_EYE, x, y, k, L0)
+        return true
+    }
+
     override fun drawStatusStrip(c: Canvas, r: RectF, carrier: String, dateTime: String, icons: List<PixelIcon>) {
         crisp.color = INK; c.drawRect(r.left, r.top, r.right, r.bottom - 6, crisp)
         val cy = r.top + (r.height() - 6) / 2f

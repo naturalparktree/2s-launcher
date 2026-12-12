@@ -109,6 +109,40 @@ class Y2kTheme(fonts: Fonts) : PixelKit(fonts) {
         c.restore()
     }
 
+    // Idle (2di): a glossy heart bounces round the desktop like a DVD logo, three sparkles twinkle.
+    // Drawn in the overlay so they sit on top, as in the mockup.
+    private val star = android.graphics.Path().apply {
+        val pts = floatArrayOf(12f, 0f, 14f, 10f, 24f, 12f, 14f, 14f, 12f, 24f, 10f, 14f, 0f, 12f, 10f, 10f)
+        moveTo(pts[0], pts[1]); var i = 2
+        while (i < pts.size) { lineTo(pts[i], pts[i + 1]); i += 2 }
+        close()
+    }
+    private val starPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    override fun drawIdleScene(c: Canvas, r: RectF, groundTop: Float, timeMs: Long, moving: Boolean): Boolean = !notifsShown
+
+    override fun drawOverlay(c: Canvas, r: RectF) {
+        if (!onIdle || notifsShown) return
+        val top = sz(34f, 24f) + 8; val bottom = r.bottom - sz(36f, 26f) - 8
+        val left = r.left + 8; val right = r.right - 8
+        // Sparkles: size, x, y in mockup units (340 x 410), period, offset.
+        val fx = (right - left) / 340f; val fy = (bottom - top) / 410f
+        val sparkles = arrayOf(floatArrayOf(14f, 40f, 300f, 2200f, 0f), floatArrayOf(12f, 250f, 190f, 2800f, 1000f), floatArrayOf(10f, 170f, 350f, 2000f, 600f))
+        for (sp in sparkles) {
+            val w = (1 - Math.cos(2 * Math.PI * phase(sp[3].toLong(), sp[4].toLong()))).toFloat() / 2   // 0..1..0
+            val k = sp[0] * sz(1f, 0.75f) / 24f * (0.6f + 0.4f * w)
+            starPaint.color = Color.argb((255 * (0.15f + 0.85f * w)).toInt(), 255, 255, 255)
+            c.save(); c.translate(left + sp[1] * fx, top + sp[2] * fy); c.scale(k, k); c.translate(-12f, -12f)
+            c.drawPath(star, starPaint); c.restore()
+        }
+        val hw = sz(34f, 26f); val hh = hw * 22f / 24f
+        val x = left + pingPong(7300) * (right - left - hw)
+        val y = top + pingPong(5100) * (bottom - top - hh)
+        shaded.setShadowLayer(6f, 0f, 0f, Color.argb(204, 255, 255, 255))
+        heart(c, x, y, hw)
+        shaded.clearShadowLayer()
+    }
+
     /** Sniglet text with a pink/purple glow. */
     private fun glitter(c: Canvas, s: String, x: Float, y: Float, size: Float, align: Paint.Align, color: Int = pal.glitter) {
         glow.typeface = fonts.snigletBold; glow.textSize = size; glow.textAlign = align

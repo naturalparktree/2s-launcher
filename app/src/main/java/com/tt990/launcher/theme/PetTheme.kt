@@ -205,14 +205,10 @@ class PetTheme(fonts: Fonts) : PixelKit(fonts) {
         val k = sz(5f, 3f)
         val petW = 12 * k; val petH = 12 * k
         val span = (i.width() - petW - 2 * sz(24f, 14f)).coerceAtLeast(0f)
-        val px: Float; val frameB: Boolean; val bob: Float
-        if (moving) {
-            val t = (timeMs % 16000L) / 16000f            // there and back in 16 s
-            val f = if (t < 0.5f) t * 2 else 2 - t * 2
-            px = i.left + sz(24f, 14f) + span * f
-            frameB = (timeMs / 300) % 2 == 1L
-            bob = if (frameB) k else 0f
-        } else { px = i.centerX() - petW / 2; frameB = false; bob = 0f }
+        // Walks there and back, 4 s each way in 10 steps; legs swap every 0.25 s.
+        val px = if (animate) i.left + sz(24f, 14f) + span * stepped(pingPong(4000), 10) else i.centerX() - petW / 2
+        val frameB = animate && phase(500) >= 0.5f
+        val bob = 0f
         val py = Math.round(midTop + (midBottom - midTop - petH) / 2 + sz(10f, 6f) + bob).toFloat()
         val pxr = (Math.round(px / k) * k)
         drawPet(c, pxr, py, k, frameB)

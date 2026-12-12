@@ -264,6 +264,9 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
 
     override fun onDraw(c: Canvas) {
         theme.compact = d === Dims.COMPACT  // themes are shared and can be swapped, so set it every frame
+        theme.frameTime = SystemClock.uptimeMillis()
+        theme.animate = mode != Mode.SETTINGS && motionAllowed()
+        theme.onIdle = mode == Mode.IDLE
         val s = maxOf(1, minOf((width / W).toInt(), (height / H).toInt())).toFloat()
         c.save()
         c.translate(((width - W * s) / 2).toInt().toFloat(), ((height - H * s) / 2).toInt().toFloat())
@@ -277,6 +280,10 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
         }
         drawStrip(c)
         theme.drawOverlay(c, screen)
+        // Blinking parts: redraw at the next toggle.
+        removeCallbacks(blinkFrame)
+        val bm = theme.blinkMs
+        if (bm > 0 && theme.animate && isShown) postDelayed(blinkFrame, bm - theme.frameTime % bm + 5)
         val ft = flashText
         if (ft != null && SystemClock.uptimeMillis() < flashUntil) theme.drawFlash(c, W / 2, H / 2, ft)
         c.restore()
@@ -311,6 +318,7 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
 
     /** About 15 fps for idle scenery: smooth enough for pixel art, easy on the battery. */
     private val sceneFrame = Runnable { if (mode == Mode.IDLE) invalidate() }
+    private val blinkFrame = Runnable { if (mode != Mode.SETTINGS) invalidate() }
 
     /** [live]: the real screen (may schedule animation frames); false for the settings preview. */
     private fun drawIdle(c: Canvas, live: Boolean) {
@@ -322,6 +330,7 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
         val listH = theme.dockListHeight(n)
         val dockTop = if (listH > 0) softTop - listH else softTop - d.dockPad - d.dockLabelH - d.dockGap - DOCK_CIRCLE
         val moving = live && motionAllowed()
+        theme.notifsShown = st.notifs.isNotEmpty()
         if (theme.customIdle) {
             theme.drawSoftKeys(c, RectF(0f, softTop, W, H), "Apps", if (st.notifFocus >= 0) "Open" else "Jump", if (st.notifFocus >= 0) "Back" else softLabel(st.rightKey))
             val anim = theme.drawIdleScreen(c, RectF(0f, STATUS_H, W, softTop), st, SystemClock.uptimeMillis(), moving)
@@ -373,6 +382,7 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
 
     override fun onDetachedFromWindow() {
         removeCallbacks(sceneFrame)
+        removeCallbacks(blinkFrame)
         super.onDetachedFromWindow()
     }
 
@@ -454,8 +464,10 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
         val bmp = previewBmp ?: Bitmap.createBitmap(W.toInt(), H.toInt(), Bitmap.Config.ARGB_8888).also { previewBmp = it }
         val pc = Canvas(bmp)
         theme.drawBackground(pc, screen)
+        theme.onIdle = true
         drawIdle(pc, live = false)
         drawStrip(pc, preview = true)
+        theme.onIdle = false
         theme.drawOverlay(pc, screen)
         val ptop = Math.round(top + 6).toFloat()
         val ph = minOf(H / 2, softTop - 12 - ptop)

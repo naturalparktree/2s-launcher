@@ -236,7 +236,32 @@ class GlossTheme(fonts: Fonts) : PixelKit(fonts) {
         orb(c, cx, cy, diameter, orbFor(app), selected)
         orbIcon(c, app, cx, cy, diameter)
         shine(c, cx, cy, diameter)
+        if (onIdle && !selected) glint(c, cx, cy, diameter)
     }
+
+    private val glintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(217, 255, 255, 255) }
+    private val orbClip = android.graphics.Path()
+
+    /**
+     * Idle (2a): a white glint sweeps across each dock orb every 5 s, one after the other
+     * (0.15 s apart). Mockup orb 56 px: bar 12 x 84, tilted 25 degrees, from left -34 to 70.
+     */
+    private fun glint(c: Canvas, cx: Float, cy: Float, d: Float) {
+        if (!animate) return
+        val slot = (cx / sz(320f, 240f) * 4).toInt()       // dock position, 0..3 left to right
+        val t = phase(5000, -150L * slot)
+        if (t < 0.75f) return
+        val f = d / 56f
+        val left = cx - d / 2 + (-34f + 104f * ease((t - 0.75f) / 0.25f)) * f
+        val top = cy - d / 2 - 14f * f
+        orbClip.reset(); orbClip.addCircle(cx, cy, d / 2, android.graphics.Path.Direction.CW)
+        c.save(); c.clipPath(orbClip)
+        c.rotate(25f, left + 6f * f, top + 42f * f)
+        c.drawRect(left, top, left + 12f * f, top + 84f * f, glintPaint)
+        c.restore()
+    }
+
+    override fun drawIdleScene(c: Canvas, r: RectF, groundTop: Float, timeMs: Long, moving: Boolean): Boolean = true
 
     override fun drawAppLabel(c: Canvas, cx: Float, top: Float, text: String) {
         val p = bold(sz(11f, 9f)).apply { textAlign = Paint.Align.CENTER }

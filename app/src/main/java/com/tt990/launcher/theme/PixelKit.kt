@@ -13,6 +13,50 @@ import com.tt990.launcher.data.Role
 /** Shared drawing helpers for pixel-art themes (2b Pixel, 2c LCD, ...). */
 abstract class PixelKit(protected val fonts: Fonts) : CarouselTheme {
     override var compact = false
+    override var frameTime = 0L
+    override var animate = false
+    override var onIdle = false
+    override var notifsShown = false
+
+    /** Blinking parts are shown when this is true (always, when not animating). */
+    protected val blinkOn: Boolean get() = !animate || blinkMs <= 0L || (frameTime / blinkMs) % 2 == 0L
+
+    // ---- animation helpers (CSS-like; frozen at time 0 when not animating) ----
+
+    /** Animation clock: the frame time, or 0 when things may not move (a fixed still frame). */
+    protected val animTime: Long get() = if (animate) frameTime else 0L
+
+    /** 0..1 through a loop of [periodMs]; [offsetMs] shifts it (a CSS delay of -d is offset +d). */
+    protected fun phase(periodMs: Long, offsetMs: Long = 0L): Float =
+        Math.floorMod(animTime + offsetMs, periodMs).toFloat() / periodMs
+
+    /** CSS "infinite alternate": 0..1 in [periodMs], then back to 0. */
+    protected fun pingPong(periodMs: Long, offsetMs: Long = 0L): Float {
+        val t = phase(2 * periodMs, offsetMs) * 2
+        return if (t <= 1f) t else 2f - t
+    }
+
+    /** CSS steps([n]). */
+    protected fun stepped(t: Float, n: Int): Float = Math.floor((t * n).toDouble()).toFloat() / n
+
+    /** Close to CSS ease-in-out. */
+    protected fun ease(t: Float): Float = t * t * (3 - 2 * t)
+
+    /** Mixes colour [a] towards [b] by [t] (0..1). */
+    protected fun mix(a: Int, b: Int, t: Float): Int = Color.rgb(
+        (Color.red(a) + (Color.red(b) - Color.red(a)) * t).toInt(),
+        (Color.green(a) + (Color.green(b) - Color.green(a)) * t).toInt(),
+        (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t).toInt())
+
+    /** Draws pixel-art path [path] (SVG-style, 1 unit = 1 pixel) at (x, y), [k] screen pixels per unit. */
+    protected fun sprite(c: Canvas, path: android.graphics.Path, x: Float, y: Float, k: Float, color: Int, paint: Paint = crisp) {
+        c.save()
+        c.translate(Math.round(x).toFloat(), Math.round(y).toFloat())
+        c.scale(k, k)
+        paint.color = color
+        c.drawPath(path, paint)
+        c.restore()
+    }
 
     /** [large] on the TT990, [small] on compact screens. */
     protected fun sz(large: Float, small: Float) = if (compact) small else large

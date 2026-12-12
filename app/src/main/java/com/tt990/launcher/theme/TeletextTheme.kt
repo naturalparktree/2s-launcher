@@ -85,7 +85,7 @@ class TeletextTheme(fonts: Fonts) : PixelKit(fonts) {
         val p = vt(sz(24f, 16f), pal.white)
         val base = capBaseline(p, r.centerY())
         val pad = sz(8f, 5f)
-        c.drawText("P${hud.page}", r.left + pad, base, p)
+        if (hud.page != 200 || blinkOn) c.drawText("P${hud.page}", r.left + pad, base, p)
         p.color = pal.cyan
         val name = when (hud.page) { 200 -> "APPS INDEX"; 300 -> "SETTINGS"; else -> if (compact) model else "$model TEXT" }
         val nx = r.left + pad + p.measureText("P100") + sz(18f, 8f)
@@ -120,6 +120,13 @@ class TeletextTheme(fonts: Fonts) : PixelKit(fonts) {
     override fun drawIdleScene(c: Canvas, r: RectF, groundTop: Float, timeMs: Long, moving: Boolean): Boolean {
         val h = idleTopInset
         crisp.color = pal.blue; c.drawRect(r.left, r.top, r.right, r.top + h, crisp)
+        // Two clouds drift through the banner, behind the text (14 s and 18 s, 28 steps).
+        val k = sz(6f, 4f)
+        val f = r.width() / 340f
+        c.save(); c.clipRect(r.left, r.top, r.right, r.top + h)
+        sprite(c, CLOUD, (360f - 420f * stepped(phase(14000), 28)) * f, r.top + sz(4f, 2f), k, pal.white)
+        sprite(c, CLOUD, (360f - 420f * stepped(phase(18000, 9000), 28)) * f, r.top + sz(30f, 20f), k, pal.white)
+        c.restore()
         val p = vt(sz(32f, 20f), pal.yellow)
         tall(c, "HOME", r.left + sz(10f, 6f), Math.round(r.top + h - sz(13f, 9f)).toFloat(), p)
         // Mosaic: two rows of 2x... blocks, top row red _ yellow _ green cyan, bottom row _ magenta _ yellow red _.
@@ -132,8 +139,13 @@ class TeletextTheme(fonts: Fonts) : PixelKit(fonts) {
             if (top[i] != 0) { crisp.color = top[i]; c.drawRect(x0 + i * b, y0, x0 + (i + 1) * b, y0 + b, crisp) }
             if (bottom[i] != 0) { crisp.color = bottom[i]; c.drawRect(x0 + i * b, y0 + b, x0 + (i + 1) * b, y0 + 2 * b, crisp) }
         }
-        return false
+        return true
     }
+
+    private val CLOUD = PixelIcon.parse("M2 0h3v1h2v1h1v1h-8v-1h2z")
+
+    /** The idle hint and the menu's page number blink: 0.5 s on, 0.5 s off. */
+    override val blinkMs get() = 500L
 
     override fun clockCardWidth(time: String, weekday: String, maxWidth: Float) = maxWidth
 
@@ -159,6 +171,7 @@ class TeletextTheme(fonts: Fonts) : PixelKit(fonts) {
     }
 
     override fun drawHint(c: Canvas, cx: Float, cy: Float, text: String) {
+        if (onIdle && !blinkOn) return
         val p = vt(sz(24f, 16f), pal.cyan).apply { textAlign = Paint.Align.CENTER }
         c.drawText(clip(p, text, cx * 2 - 16), cx, capBaseline(p, cy), p)
     }

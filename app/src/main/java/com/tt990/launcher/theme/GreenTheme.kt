@@ -65,8 +65,9 @@ class GreenTheme(fonts: Fonts) : PixelKit(fonts) {
         crisp.color = L0; c.drawRect(l + 5, t + 5, rr - 5, b - 5, crisp)
     }
 
-    /** The ▼ "more" arrow of a dialog box, bottom right inside [r]. */
+    /** The ▼ "more" arrow of a dialog box, bottom right inside [r]. Blinks. */
     private fun moreArrow(c: Canvas, r: RectF) {
+        if (!blinkOn) return
         val x = Math.round(r.right - 16).toFloat(); val y = Math.round(r.bottom - 11).toFloat()
         crisp.color = INK
         c.drawRect(x, y, x + 8, y + 2, crisp)
@@ -101,6 +102,46 @@ class GreenTheme(fonts: Fonts) : PixelKit(fonts) {
     // ---- CarouselTheme ---------------------------------------------------------------------
 
     override val idleHintAboveDock get() = true
+
+    /** ▼ and ◀ blink every 0.4 s (0.8 s cycle), as in the mockup. */
+    override val blinkMs get() = 400L
+
+    // Idle scenery (2f): a little hero walks along a ground line above the hint box and jumps a bush.
+    private val BUSH = PixelIcon.parse("M3 0h5v1h2v2h1v3h-11v-3h1v-2h2z")
+    private val BUSH_DOTS = PixelIcon.parse("M4 2h1v1h-1z M7 3h1v1h-1z M2 4h1v1h-1z")
+    private val HERO = PixelIcon.parse("M2 0h4v1h-4z M1 1h6v1h-6z M5 2h1v1h-1z M2 4h4v3h-4z")
+    private val HERO_FACE = PixelIcon.parse("M2 2h4v2h-4z")
+    private val HERO_ARMS = PixelIcon.parse("M1 4h1v2h-1z M6 4h1v2h-1z")
+    private val LEGS_A = PixelIcon.parse("M2 7h1v3h-1z M5 7h1v3h-1z")
+    private val LEGS_B = PixelIcon.parse("M1 7h2v1h-2z M1 8h1v2h-1z M5 7h2v1h-2z M6 8h1v2h-1z")
+
+    override fun drawIdleScene(c: Canvas, r: RectF, groundTop: Float, timeMs: Long, moving: Boolean): Boolean {
+        if (notifsShown) return false
+        val k = sz(3f, 2f)
+        val f = r.width() / 340f
+        // The hint box sits above the dock (see CarouselView): ground line just above the box.
+        val hintTop = groundTop + 10 - sz(12f, 6f) - sz(40f, 28f)
+        val ground = Math.round(hintTop - sz(6f, 4f)).toFloat()
+        crisp.color = L2; c.drawRect(r.left, ground - 2, r.right, ground, crisp)
+        val bx = 150f * f
+        sprite(c, BUSH, bx, ground - 2 - 6 * k, k, L2)
+        sprite(c, BUSH_DOTS, bx, ground - 2 - 6 * k, k, INK)
+        // Walk 10 s in 40 steps; jump at 42-52% (over the bush).
+        val t = phase(10000)
+        val x = (10f + 296f * stepped(t, 40)) * f
+        val jump = when {
+            t < 0.38f || t > 0.56f -> 0f
+            t < 0.42f -> (t - 0.38f) / 0.04f
+            t <= 0.52f -> 1f
+            else -> (0.56f - t) / 0.04f
+        }
+        val y = ground - 2 - 10 * k - jump * 20f * k / 3
+        sprite(c, HERO, x, y, k, INK)
+        sprite(c, HERO_FACE, x, y, k, L1)
+        sprite(c, HERO_ARMS, x, y, k, L2)
+        sprite(c, if (phase(400) < 0.5f) LEGS_A else LEGS_B, x, y, k, INK)
+        return true
+    }
 
     override fun drawBackground(c: Canvas, r: RectF) { crisp.color = L0; c.drawRect(r, crisp) }
 
@@ -194,11 +235,13 @@ class GreenTheme(fonts: Fonts) : PixelKit(fonts) {
         if (selected) {
             tile(c, cx, cy, diameter, INK, sz(4f, 3f))
             appIcon(c, app, x, y, scale, L0, INK)
-            // ◀ cursor to the right of the pick.
-            val tx = Math.round(cx + diameter / 2 + sz(10f, 6f)).toFloat()
-            val th = sz(14f, 10f)
-            path.reset(); path.moveTo(tx, cy); path.lineTo(tx + th * 0.6f, cy - th / 2); path.lineTo(tx + th * 0.6f, cy + th / 2); path.close()
-            crisp.color = INK; c.drawPath(path, crisp)
+            // ◀ cursor to the right of the pick (blinks).
+            if (blinkOn) {
+                val tx = Math.round(cx + diameter / 2 + sz(10f, 6f)).toFloat()
+                val th = sz(14f, 10f)
+                path.reset(); path.moveTo(tx, cy); path.lineTo(tx + th * 0.6f, cy - th / 2); path.lineTo(tx + th * 0.6f, cy + th / 2); path.close()
+                crisp.color = INK; c.drawPath(path, crisp)
+            }
         } else {
             tile(c, cx, cy, diameter, L1, if (diameter >= 46) 3f else 2f)
             appIcon(c, app, x, y, scale, INK, L1)

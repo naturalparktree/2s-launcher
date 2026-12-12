@@ -50,6 +50,34 @@ open class PixelTheme(fonts: Fonts) : PixelKit(fonts) {
 
     override fun drawBackground(c: Canvas, r: RectF) { c.drawColor(pal.bg) }
 
+    // Idle scenery (2b): three clouds drifting left, a plane climbing across every 12 s.
+    private val CLOUD = PixelIcon.parse("M3 0h4v1h2v1h2v3h-11v-2h1v-1h2z")
+    private val PLANE = PixelIcon.parse("M0 0h2v1h-2z M0 1h5v1h-5z M0 2h10v1h-10z M2 3h5v1h-5z M3 4h2v1h-2z")
+    private val PLANE_STRIPE = PixelIcon.parse("M2 2h6v1h-6z")
+
+    override fun drawIdleScene(c: Canvas, r: RectF, groundTop: Float, timeMs: Long, moving: Boolean): Boolean {
+        // Mockup units: 340 wide, 410 tall content area.
+        val fx = r.width() / 340f; val fy = r.height() / 410f
+        val cloud = mix(pal.bg, Color.WHITE, 0.6f)
+        // scale (px per cloud pixel), top, period, CSS delay as offset
+        val clouds = arrayOf(floatArrayOf(6f, 18f, 26000f, 4000f), floatArrayOf(4f, 70f, 34000f, 20000f), floatArrayOf(5f, 250f, 30000f, 12000f))
+        for (cl in clouds) {
+            val k = if (compact) maxOf(2f, Math.round(cl[0] * 0.7f).toFloat()) else cl[0]
+            val t = phase(cl[2].toLong(), cl[3].toLong())
+            sprite(c, CLOUD, (380f - 500f * t) * fx, r.top + cl[1] * fy, k, cloud)
+        }
+        val t = phase(12000)
+        if (animate && t < 0.6f) {
+            val u = t / 0.6f
+            val x = (-40f + 420f * u) * fx; val y = r.top + (150f - 120f * u) * fy
+            val k = sz(3f, 2f)
+            sprite(c, PLANE, x, y + 2, k, pal.ink)
+            sprite(c, PLANE, x, y, k, Color.WHITE)
+            sprite(c, PLANE_STRIPE, x, y, k, mix(pal.bg, pal.ink, 0.15f))
+        }
+        return true
+    }
+
     override fun drawStatusStrip(c: Canvas, r: RectF, carrier: String, dateTime: String, icons: List<PixelIcon>) {
         fill.color = pal.strip; c.drawRect(r.left, r.top, r.right, r.bottom - 2, fill)
         fill.color = pal.shadow; c.drawRect(r.left, r.bottom - 2, r.right, r.bottom, fill)

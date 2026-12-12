@@ -17,6 +17,26 @@ interface CarouselTheme {
      */
     var compact: Boolean
 
+    // ---- animation (set by the layout every frame) ----
+
+    /** Frame time (uptime ms) for animations. */
+    var frameTime: Long
+
+    /** True when things may move: Settings > Animations on, system animations on, screen on, not settings. */
+    var animate: Boolean
+
+    /** True while the idle screen is drawn (false in the menu and settings). */
+    var onIdle: Boolean
+
+    /** True when the idle screen lists notifications (scenery should keep clear of the panel). */
+    var notifsShown: Boolean
+
+    /**
+     * Blink period (ms) for blinking parts such as cursors or attract text; 0 = none. The layout redraws
+     * at each toggle on idle and in the menu (only while [animate]).
+     */
+    val blinkMs: Long get() = 0
+
     /** Whole-screen background (behind everything). */
     fun drawBackground(c: Canvas, r: RectF)
 

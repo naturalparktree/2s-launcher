@@ -219,7 +219,7 @@ class MainActivity : Activity() {
         }
         val l = look
         // OK opens Ringtone / Keys / Speed dial / Backup, and saves on the other rows.
-        view.settingsMainOk = if (view.settingSel in 4..7) "Edit" else "Save"
+        view.settingsMainOk = if (view.settingSel in 4..7 || view.settingSel == ROW_RESTART) "Edit" else "Save"
         // Key, speed-dial and backup changes are saved straight away, so only look changes can be cancelled.
         view.settingsMainBack = if (pending != null && pending != saved) "Cancel" else "Back"
         fun v(i: Int, s: String) = if (view.settingSel == i) "<  $s  >" else s
@@ -235,6 +235,8 @@ class MainActivity : Activity() {
             "Christmas" to v(8, XMAS_NAMES[l.xmas]),
             "Animations" to v(9, if (l.anim) "On" else "Off"),
             "Battery %" to v(10, if (l.batPct) "On" else "Off"),
+            // Opens Android's "Display over other apps" page; shows whether it's granted.
+            "Update restart" to (if (android.provider.Settings.canDrawOverlays(this)) "On  >" else "Off  >"),
         )
     }
 
@@ -307,6 +309,7 @@ class MainActivity : Activity() {
                 view.settingSel == 5 -> setPage(Page.KEYS, 0)
                 view.settingSel == 6 -> setPage(Page.DIAL, 0)
                 view.settingSel == 7 -> if (backupRestore) pickRestoreFile() else openPass(restoreRoot = null)
+                view.settingSel == ROW_RESTART -> openOverlaySettings()
                 else -> closeSettings(save = true)
             }
             KeyEvent.KEYCODE_BACK -> return false   // handled on key up (tracked)
@@ -846,6 +849,18 @@ class MainActivity : Activity() {
     } catch (e: Exception) { "?" }
 
     /** Opens the system ringtone list. The choice applies straight away (not part of Save). */
+    /**
+     * Settings > Update restart: Android's "Display over other apps" page for this app. With it
+     * granted, UpdateReceiver may start the launcher again after an update (see there).
+     */
+    private fun openOverlaySettings() {
+        try {
+            startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+        } catch (e: Exception) {
+            view.flash("Not available")
+        }
+    }
+
     private fun pickRingtone() {
         val current = android.media.RingtoneManager.getActualDefaultRingtoneUri(this, android.media.RingtoneManager.TYPE_RINGTONE)
         val i = Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER)
@@ -915,6 +930,7 @@ class MainActivity : Activity() {
     override fun onStart() {
         super.onStart()
         hideSystemBars()
+        if (view.mode == CarouselView.Mode.SETTINGS && page == Page.MAIN) updateSettingRows()   // e.g. back from the overlay page
         slots.load()
         if (view.mode == CarouselView.Mode.MENU && pickIndex < 0) showRing(keep = view.selectedApp?.component)
         status.start()
@@ -1212,6 +1228,8 @@ class MainActivity : Activity() {
     companion object {
         private const val TAG = "TT990"
         private const val REQ_SMS = 1
+        /** Settings row "Update restart". */
+        private const val ROW_RESTART = 11
         private const val REQ_RINGTONE = 2
         private const val REQ_RESTORE = 3
         private const val REQ_CONTACTS = 4

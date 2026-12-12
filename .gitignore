@@ -10,6 +10,6 @@ keystore.properties
 *.keystore
 
 # Local design bundle
-tt990-launcher-concepts.zip
+*.zip
 TODO.md
 NOTES.md

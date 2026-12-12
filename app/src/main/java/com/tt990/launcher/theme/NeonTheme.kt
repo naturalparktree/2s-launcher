@@ -135,6 +135,53 @@ class NeonTheme(fonts: Fonts) : PixelKit(fonts) {
 
     override fun drawOverlay(c: Canvas, r: RectF) { c.drawRect(r, scanPaint) }
 
+    /** Attract text blinks: 0.6 s on, 0.6 s off. */
+    override val blinkMs get() = 600L
+
+    // Idle scenery (2h): four invaders march along the top, a ship glides above the dock and fires.
+    private val INVADER = PixelIcon.parse("M2 0h5v1h-5z M1 1h7v1h-7z M0 2h9v3h-9z")
+    private val INVADER_EYES = PixelIcon.parse("M3 2h1v1h-1z M5 2h1v1h-1z")
+    private val INV_LEGS_A = PixelIcon.parse("M1 5h1v2h-1z M7 5h1v2h-1z M3 5h1v1h-1z M5 5h1v1h-1z")
+    private val INV_LEGS_B = PixelIcon.parse("M0 5h1v1h-1z M8 5h1v1h-1z M2 6h1v1h-1z M6 6h1v1h-1z")
+    private val SHIP = PixelIcon.parse("M5 0h1v1h-1z M4 1h3v2h-3z M1 3h9v1h-9z M0 4h11v2h-11z")
+    private val glowPaint = Paint().apply { isAntiAlias = false }
+
+    private fun glowSprite(c: Canvas, path: android.graphics.Path, x: Float, y: Float, k: Float, color: Int) {
+        glowPaint.setShadowLayer(4f, 0f, 0f, color)
+        sprite(c, path, x, y, k, color, glowPaint)
+        glowPaint.clearShadowLayer()
+    }
+
+    override fun drawIdleScene(c: Canvas, r: RectF, groundTop: Float, timeMs: Long, moving: Boolean): Boolean {
+        if (notifsShown) return false   // the clock band and list fill the middle
+        val k = sz(3f, 2f)
+        val f = r.width() / 340f
+        // Invaders: 4 steps of 15 there and back in 4 s each way; legs every 0.5 s.
+        val march = Math.round(pingPong(4000) * 4) / 4f * 60f * f
+        val legs = if (phase(1000) < 0.5f) INV_LEGS_A else INV_LEGS_B
+        val iy = r.top + sz(8f, 4f)
+        for (i in 0 until 4) {
+            val x = 40f * f + march + i * 45f * f
+            glowSprite(c, INVADER, x, iy, k, pal.hot)
+            glowSprite(c, legs, x, iy, k, pal.hot)
+            sprite(c, INVADER_EYES, x, iy, k, pal.top)
+        }
+        // Ship: glides 260 there and back in 6 s each way; a laser shoots up every 1.5 s.
+        val sx = 20f * f + 260f * f * ease(pingPong(6000))
+        val sy = groundTop + 4 - 6 * k
+        val lt = phase(1500)
+        if (animate) {
+            val u = k / 3
+            val lx = sx + 15f * u; val ly = sy - 14f * u - 150f * f * lt
+            fill.color = Color.argb((255 * (1 - lt)).toInt(), Color.red(pal.warm), Color.green(pal.warm), Color.blue(pal.warm))
+            fill.setShadowLayer(4f, 0f, 0f, pal.warm)
+            c.drawRect(lx, ly, lx + 3f * u, ly + 10f * u, fill)
+            fill.clearShadowLayer()
+        }
+        glowSprite(c, SHIP, sx, sy, k, pal.cool)
+        return true
+    }
+
     /** Plain strip, only used if the HUD is turned off: date right, glyphs left. */
     override fun drawStatusStrip(c: Canvas, r: RectF, carrier: String, dateTime: String, icons: List<PixelIcon>) {
         val cy = r.centerY()
@@ -223,8 +270,9 @@ class NeonTheme(fonts: Fonts) : PixelKit(fonts) {
         if (!rightSide) signal = filled
     }
 
-    /** Attract text. */
+    /** Attract text (blinks on idle). */
     override fun drawHint(c: Canvas, cx: Float, cy: Float, text: String) {
+        if (onIdle && !blinkOn) return
         val p = ps(8f, pal.hot).apply { textAlign = Paint.Align.CENTER }
         neon(c, clip(p, text.uppercase(), cx * 2 - 16), cx, capBaseline(p, cy), p, pal.hot, 4f)
     }
@@ -344,6 +392,7 @@ class NeonTheme(fonts: Fonts) : PixelKit(fonts) {
     }
 
     override fun drawMenuHint(c: Canvas, right: Float, cy: Float, text: String) {
+        if (!blinkOn) return
         val p = ps(8f, pal.hot).apply { textAlign = Paint.Align.RIGHT }
         neon(c, text.uppercase(), right, capBaseline(p, cy), p, pal.hot, 4f)
     }
