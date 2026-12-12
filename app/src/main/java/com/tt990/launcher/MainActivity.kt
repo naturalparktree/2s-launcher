@@ -248,7 +248,9 @@ class MainActivity : Activity() {
             "Battery %" to v(10, if (l.batPct) "On" else "Off"),
             // Opens Android's "Display over other apps" page; shows whether it's granted.
             "Update restart" to (if (android.provider.Settings.canDrawOverlays(this)) "On  >" else "Off  >"),
-        ) + (if (tallScreen) listOf("Favorites" to "Edit  >") else emptyList())   // touch phones: right soft key
+            // The right soft key's ring (touch phones, or Right key = Favorites).
+            "Favorites" to "Edit  >",
+        )
     }
 
     private fun changeSetting(dir: Int) {
@@ -351,10 +353,11 @@ class MainActivity : Activity() {
         pickIndex = index
         val shortcut = index in 9 until 12
         val torch = slots.entryFor("role:TORCH")!!
+        val favs = slots.entryFor("role:FAVORITES")!!
         val apps = slots.allApps()
         // Firmware shortcut keys can only open real apps.
         val list = if (shortcut) apps.filter { it.role != Role.LAUNCHER }
-            else (apps + torch).sortedBy { it.label.lowercase() } + noneEntry()
+            else (apps + torch + favs).sortedBy { it.label.lowercase() } + noneEntry()
         val current = slots.entryFor(keyToken(index))?.component
         startPicker(list, list.indexOfFirst { it.component == current })
     }
@@ -1351,13 +1354,13 @@ class MainActivity : Activity() {
         else slots.rightKey?.let(::launch)
     }
 
-    /** True while the ring shows only the favorites (touch phones, right soft key). */
+    /** True while the ring shows only the favorites (right soft key). */
     private var favRing = false
 
-    /** Touch phones: the favorite apps as a ring (Settings > Favorites). */
+    /** The favorite apps as a ring (Settings > Favorites): the right soft key on touch phones, or any key set to Favorites. */
     private fun showFavorites(keep: ComponentName? = null) {
         val favs = slots.favorites
-        if (favs.isEmpty()) { view.flash("Add favorites in Settings"); return }
+        if (favs.isEmpty()) { view.flash("No favorites yet"); return }
         resetSearch()
         closeKeyboard()
         favRing = true
@@ -1419,6 +1422,7 @@ class MainActivity : Activity() {
         try {
             if (app.isTorch) { toggleTorch(); return }
             if (app.role == Role.LAUNCHER) { openSettings(); return }
+            if (app.role == Role.FAVORITES) { showFavorites(); return }
             startActivity(slots.launchIntent(app))
         } catch (e: ActivityNotFoundException) {
             view.flash("Can't open ${app.label}")
@@ -1432,7 +1436,7 @@ class MainActivity : Activity() {
         private const val REQ_SMS = 1
         /** Settings row "Update restart". */
         private const val ROW_RESTART = 11
-        /** Settings row "Favorites" (touch phones only, after Update restart). */
+        /** Settings row "Favorites" (after Update restart). */
         private const val ROW_FAVS = 12
         /** pickIndex base for the favorites page. */
         private const val FAV_PICK = 200

@@ -758,14 +758,18 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
         val base = floor(ringPos).toInt()
         val frac = ringPos - base
         val full = (d.ringReach * 2).toInt()   // items shown when there are enough apps (7, or 11 on tall screens)
-        val reach = if (n >= full) d.ringReach else (n - 1) / 2f + 0.5f
+        val reach = d.ringReach
+        // Fewer apps than the ring holds: show each one once, offsets lo..hi around the selection
+        // (2 apps: the selected one and the next below it).
+        val lo = -((n - 1) / 2)
+        val hi = n - 1 + lo
         data class Item(val app: AppEntry, val off: Float)
         val items = ArrayList<Item>()
         val kMax = d.ringReach.toInt() + 2
         for (k in -kMax..kMax) {
             val off = k - frac
             if (abs(off) > reach) continue
-            if (n < full && abs(off) >= reach) continue
+            if (n < full && (off < lo - 0.5f || off >= hi + 0.5f)) continue
             items += Item(ringApps[Math.floorMod(base + k, n)], off)
         }
         // Far items first so the selected one sits on top.

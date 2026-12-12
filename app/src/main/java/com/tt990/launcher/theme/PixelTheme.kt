@@ -31,6 +31,7 @@ open class PixelTheme(fonts: Fonts) : PixelKit(fonts) {
         Role.LAUNCHER -> pal.apps[4]
         Role.PALETTE -> pal.apps[6]
         Role.RINGER -> pal.apps[1]
+        Role.FAVORITES -> pal.apps[0]
         null -> pal.apps[abs(app.component.packageName.hashCode()) % pal.apps.size]
     }
 

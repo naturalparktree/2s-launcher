@@ -114,6 +114,7 @@ abstract class PixelKit(protected val fonts: Fonts) : CarouselTheme {
         Role.LAUNCHER -> PixelIcons.settings
         Role.PALETTE -> PixelIcons.palette
         Role.RINGER -> PixelIcons.bell12
+        Role.FAVORITES -> PixelIcons.star12
     }
 
     // ---- clock digits: classic 5x7 pixel digits (Pixelify's 5 reads like an S) ----

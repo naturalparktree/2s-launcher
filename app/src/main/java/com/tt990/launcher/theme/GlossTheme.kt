@@ -47,7 +47,7 @@ class GlossTheme(fonts: Fonts) : PixelKit(fonts) {
     private fun orbFor(app: AppEntry): IntArray = ORBS[when (app.role) {
         Role.PHONE -> 0; Role.TEXT -> 1; Role.CONTACTS -> 2; Role.CAMERA -> 3; Role.MUSIC -> 4
         Role.MAPS -> 5; Role.ALARM -> 6; Role.CALENDAR -> 2; Role.SETTINGS -> 3; Role.TORCH -> 2
-        Role.LAUNCHER -> 4; Role.PALETTE -> 6; Role.RINGER -> 1
+        Role.LAUNCHER -> 4; Role.PALETTE -> 6; Role.RINGER -> 1; Role.FAVORITES -> 0
         null -> abs(app.component.packageName.hashCode()) % ORBS.size
     }]
 
@@ -67,6 +67,7 @@ class GlossTheme(fonts: Fonts) : PixelKit(fonts) {
         Role.LAUNCHER to "M4 6h16 M4 12h16 M4 18h16 M8 4v4 M16 10v4 M10 16v4",
         Role.PALETTE to "M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-2 0-3h3a4 4 0 0 0 4-4c0-5-4-9-9-9z M7.5 11.5h.5 M10 7.5h.5 M15 7.5h.5",
         Role.RINGER to "M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z M10 20a2 2 0 0 0 4 0",
+        Role.FAVORITES to "M12 3L14.6 8.6L20.7 9.3L16.2 13.5L17.4 19.5L12 16.6L6.6 19.5L7.8 13.5L3.3 9.3L9.4 8.6z",
     ).mapValues { Svg.parse(it.value) }
 
     private fun lineIcon(c: Canvas, role: Role, cx: Float, cy: Float, size: Float, color: Int = pal.ink) {

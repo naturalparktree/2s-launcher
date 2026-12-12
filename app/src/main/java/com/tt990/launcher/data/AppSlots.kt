@@ -25,6 +25,8 @@ enum class Role(val label: String, val tagline: String) {
     PALETTE("Palette", "New colours!"),
     /** Not an app: the 0 key on the touch keypad (Ring / Vibrate / Silent). */
     RINGER("Ringer", "Ring, buzz or hush!"),
+    /** Not an app: opens the favorites ring (Settings > Favorites). */
+    FAVORITES("Favorites", "Your top picks!"),
 }
 
 /** One app in the ring / pinned slots. [role] is set when it's the default app for a role. */
@@ -64,7 +66,7 @@ class AppSlots(private val ctx: Context) {
     /** Right soft key on the idle screen: a token like the keypad slots. "" (default) = nothing. */
     var rightToken: String = ""; private set
     var rightKey: AppEntry? = null; private set
-    /** Favorite apps (touch phones: the right soft key shows them as a ring). Tokens in order; none by default. */
+    /** Favorite apps, shown as a ring by the right soft key (touch phones, or the "Favorites" right key). Tokens in order; none by default. */
     var favTokens: List<String> = emptyList(); private set
     /** Favorites that are installed, in order. */
     val favorites: List<AppEntry> get() = favTokens.mapNotNull { entryFor(it) }
@@ -115,6 +117,7 @@ class AppSlots(private val ctx: Context) {
         app == null -> ""
         app.role == Role.TORCH -> "role:TORCH"
         app.role == Role.LAUNCHER -> "role:LAUNCHER"
+        app.role == Role.FAVORITES -> "role:FAVORITES"
         else -> app.component.flattenToString()
     }
 
@@ -122,6 +125,7 @@ class AppSlots(private val ctx: Context) {
     fun entryFor(token: String): AppEntry? {
         if (token.isBlank()) return null
         if (token == "role:TORCH") return AppEntry(ComponentName(ctx.packageName, "torch"), "Torch", Role.TORCH, null)
+        if (token == "role:FAVORITES") return AppEntry(ComponentName(ctx.packageName, "favorites"), "Favorites", Role.FAVORITES, null)
         if (token == "role:LAUNCHER") return AppEntry(ComponentName(ctx.packageName, "settings"), "2s settings", Role.LAUNCHER, null)
         val cn = if (token.startsWith("role:")) {
             val role = Role.entries.firstOrNull { it.name == token.removePrefix("role:") } ?: return null

@@ -46,7 +46,7 @@ class Y2kTheme(fonts: Fonts) : PixelKit(fonts) {
     private fun orbFor(app: AppEntry): IntArray = ORBS[when (app.role) {
         Role.PHONE -> 3; Role.TEXT -> 2; Role.CONTACTS -> 4; Role.CAMERA -> 5; Role.MUSIC -> 6
         Role.MAPS -> 1; Role.ALARM -> 0; Role.CALENDAR -> 4; Role.SETTINGS -> 2; Role.TORCH -> 5
-        Role.LAUNCHER -> 0; Role.PALETTE -> 6; Role.RINGER -> 3
+        Role.LAUNCHER -> 0; Role.PALETTE -> 6; Role.RINGER -> 3; Role.FAVORITES -> 0
         null -> abs(app.component.packageName.hashCode()) % ORBS.size
     }]
 
