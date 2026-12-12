@@ -212,7 +212,12 @@ class TeletextTheme(fonts: Fonts) : PixelKit(fonts) {
         bmpPaint.colorFilter = null
     }
 
-    override fun drawAppLabel(c: Canvas, cx: Float, top: Float, text: String) {}
+    /** Only the tall keypad labels its keys; the TTfones show the apps as a page index instead. */
+    override fun drawAppLabel(c: Canvas, cx: Float, top: Float, text: String) {
+        if (!tall) return
+        val p = vt(18f, pal.white).apply { textAlign = Paint.Align.CENTER }
+        c.drawText(clip(p, text, 100f), cx, capBaseline(p, top + 7f), p)
+    }
 
     override fun drawClockBand(c: Canvas, r: RectF, time: String, weekday: String) {
         val p = vt(sz(48f, 32f), pal.white)

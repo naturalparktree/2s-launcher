@@ -54,6 +54,7 @@ import com.tt990.launcher.theme.Y2kTheme
 import com.tt990.launcher.theme.XmasTheme
 import com.tt990.launcher.data.Role
 import com.tt990.launcher.ui.CarouselView
+import com.tt990.launcher.ui.PadKey
 import com.tt990.launcher.ui.IdleState
 import org.json.JSONArray
 import org.json.JSONObject
@@ -170,6 +171,9 @@ class MainActivity : Activity() {
 
     private fun setPage(p: Page, sel: Int) {
         page = p
+        // Touch phones: the password page types with the on-screen pad.
+        view.typing = p == Page.PASS
+        view.typeLetters = if (p == Page.PASS) PASS_LETTERS else CarouselView.SEARCH_LETTERS
         view.settingsKeysPage = p != Page.MAIN
         view.settingsOk = if (p == Page.PASS) "OK" else "Pick"
         view.settingsLeft = if (p == Page.PASS) "Delete" else ""
@@ -347,12 +351,14 @@ class MainActivity : Activity() {
 
     private fun startPicker(list: List<AppEntry>, sel: Int) {
         resetSearch()
+        view.typing = false
         view.picking = true
         view.setRing(list, sel.coerceAtLeast(0))
         view.mode = CarouselView.Mode.MENU
     }
 
     private fun closePicker(pick: AppEntry?) {
+        view.typing = false
         val i = pickIndex
         // A pick is saved straight away (like Ringtone and Backup): on page 2 OK opens a row
         // instead of saving, so waiting for Save lost speed-dial and key changes.
@@ -699,13 +705,13 @@ class MainActivity : Activity() {
         val save = passRestore == null
         view.settingsHelp = if (save) listOf(
             "Type like a text message",
-            "Left key deletes",
-            "Star key changes case",
+            if (tallScreen) "Delete removes a letter" else "Left key deletes",
+            if (tallScreen) "* changes case" else "Star key changes case",
             "Leave empty for no password",
         ) else listOf(
             "Password of this backup",
-            "Left key deletes",
-            "Star key changes case",
+            if (tallScreen) "Delete removes a letter" else "Left key deletes",
+            if (tallScreen) "* changes case" else "Star key changes case",
         )
         return buildList {
             add("Password" to field(0))
@@ -831,9 +837,14 @@ class MainActivity : Activity() {
         try {
             am.ringerMode = next
         } catch (e: SecurityException) {
-            // Silent needs "Do Not Disturb access"; fall back to Ring.
-            am.ringerMode = android.media.AudioManager.RINGER_MODE_NORMAL
-            view.flash("Silent needs DND access"); refresh(); return
+            // Going into or out of Silent needs "Do Not Disturb access". Try Ring instead (this can
+            // fail too when the phone is already Silent), and on touch phones open the access page.
+            try { am.ringerMode = android.media.AudioManager.RINGER_MODE_NORMAL } catch (e2: SecurityException) {}
+            view.flash("Silent needs DND access")
+            if (tallScreen) try {
+                startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+            } catch (e3: Exception) {}
+            refresh(); return
         }
         view.flash(when (next) {
             android.media.AudioManager.RINGER_MODE_VIBRATE -> "Vibrate"
@@ -914,7 +925,22 @@ class MainActivity : Activity() {
         saved = loadLook()
         sounds.prepare(saved.tones)
         applyLook(saved)
-        setContentView(view)
+        if (tallScreen) {
+            // Tall phones keep the navigation bar (Home / Back gestures): draw edge to edge, up to the
+            // camera cutout, and leave room for the bar at the bottom.
+            window.setDecorFitsSystemWindows(false)
+            val root = android.widget.FrameLayout(this)
+            root.addView(view)
+            root.setOnApplyWindowInsetsListener { v, insets ->
+                v.setPadding(0, 0, 0, insets.getInsets(WindowInsets.Type.navigationBars()).bottom)
+                insets
+            }
+            setContentView(root)
+        } else setContentView(view)
+        view.onTouchKey = ::touchKey
+        view.onRowTap = ::touchRow
+        view.onNotifTap = ::touchNotif
+        view.onPage = ::touchPage
         slots = AppSlots(this)
         status = PhoneStatus(this) { refresh() }
         getSystemService(CameraManager::class.java)?.registerTorchCallback(torchCallback, null)
@@ -1025,9 +1051,12 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Tall touch phones (Pixel): keep the navigation bar for the Home / Back gestures. */
+    private val tallScreen by lazy { resources.displayMetrics.let { it.heightPixels >= it.widthPixels * 1.8f } }
+
     private fun hideSystemBars() {
         window.insetsController?.let {
-            it.hide(WindowInsets.Type.systemBars())
+            it.hide(if (tallScreen) WindowInsets.Type.statusBars() else WindowInsets.Type.systemBars())
             it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
     }
@@ -1055,6 +1084,7 @@ class MainActivity : Activity() {
         val hint = when {
             unread == 1 -> "1 new text"
             unread > 1 -> "$unread new texts"
+            tallScreen -> "Tap Jump for apps"
             else -> "Press Jump for apps"
         }
         notifItems = if (notifCentreOn) NotifStore.items else emptyList()
@@ -1080,7 +1110,101 @@ class MainActivity : Activity() {
             shortDate = DateFormat.format("EEE d", now).toString(),
             unread = unread,
             keyApps = slots.keySlots.take(8),
+            pad = if (tallScreen) padKeys() else emptyList(),
         )
+    }
+
+    // ---- touch (tall screens such as the Pixel 8a; the TTfones use keys only) --------------
+
+    /** The touch keypad: keys 1-9 with their apps, then * (palette), 0 (ringer) and # (settings). */
+    private fun padKeys(): List<PadKey> = buildList {
+        fun short(s: String) = if (s.length > 9) s.take(8).trimEnd() + "." else s
+        for (i in 0 until 9) {
+            val app = slots.keySlots.getOrNull(i)
+            add(PadKey(KeyEvent.KEYCODE_1 + i, if (app == null) "${i + 1}" else "${i + 1} ${short(app.shortLabel)}", app))
+        }
+        add(PadKey(KeyEvent.KEYCODE_STAR, "* Palette", AppEntry(ComponentName(packageName, "palette"), "Palette", Role.PALETTE, null)))
+        add(PadKey(KeyEvent.KEYCODE_0, "0 ${ringerName()}", AppEntry(ComponentName(packageName, "ringer"), "Ringer", Role.RINGER, null)))
+        add(PadKey(KeyEvent.KEYCODE_POUND, "# Setup", AppEntry(ComponentName(packageName, "settings"), "2s settings", Role.LAUNCHER, null)))
+    }
+
+    private fun ringerName() = when (audio.ringerMode) {
+        android.media.AudioManager.RINGER_MODE_SILENT -> "Silent"
+        android.media.AudioManager.RINGER_MODE_VIBRATE -> "Vibrate"
+        else -> "Ring"
+    }
+
+    /** A tap (or hold) on the keypad, a soft key or the app panel acts like the same key press. */
+    private fun touchKey(code: Int, long: Boolean) {
+        val idle = view.mode == CarouselView.Mode.IDLE
+        if (long) {
+            if (idle && code in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 && !speedDial(code - KeyEvent.KEYCODE_0))
+                view.flash("No speed dial on ${code - KeyEvent.KEYCODE_0}")
+            return
+        }
+        // The app ring's typing pad: Find / Hide, multi-tap letters, * deletes, # clears.
+        if (view.mode == CarouselView.Mode.MENU) when (code) {
+            KeyEvent.KEYCODE_MENU -> { keyTone(code); view.typing = !view.typing; if (!view.typing) resetSearch(); return }
+            KeyEvent.KEYCODE_STAR -> { keyTone(code); typeDelete(); return }
+            KeyEvent.KEYCODE_POUND -> { keyTone(code); resetSearch(); return }
+        }
+        when {
+            code == KeyEvent.KEYCODE_BACK -> { keyTone(code); rightSoft() }
+            idle && code in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 -> {
+                keyTone(code)
+                slots.keySlots.getOrNull(code - KeyEvent.KEYCODE_1)?.let(::launch) ?: view.flash("Key ${code - KeyEvent.KEYCODE_0} is empty")
+            }
+            else -> onKeyDown(code, KeyEvent(KeyEvent.ACTION_DOWN, code))
+        }
+    }
+
+    /** Touch: removes the last typed letter in the ring search. */
+    private fun typeDelete() {
+        if (typed.isEmpty()) return
+        typed = typed.dropLast(1); tapKey = -1
+        if (typed.isEmpty()) { resetSearch(); return }
+        val i = findTyped(view.ringApps, typed)
+        view.search = typed.uppercase().replace(' ', '_') + if (i < 0) "?" else ""
+        if (i >= 0) view.select(i)
+        view.removeCallbacks(typedReset)
+        view.postDelayed(typedReset, 2500)
+    }
+
+    /** Settings by touch: the previous / next page of rows (the page arrows or a swipe). */
+    private fun touchPage(dir: Int) {
+        if (view.mode != CarouselView.Mode.SETTINGS || page != Page.MAIN) return
+        val per = CarouselView.SETTINGS_PER_PAGE
+        val pages = (view.settingRows.size + per - 1) / per
+        keyTone(KeyEvent.KEYCODE_DPAD_DOWN)
+        view.settingSel = Math.floorMod(view.settingSel / per + dir, pages) * per
+        updateSettingRows()
+    }
+
+    /** A tap on a settings row selects it; a tap on the selected row changes it (left / right half) or opens it. */
+    private fun touchRow(i: Int, x: Float) {
+        if (view.mode != CarouselView.Mode.SETTINGS) return
+        if (page == Page.PASS) { view.settingSel = i; updateSettingRows(); return }   // pick a field; OK is the soft key
+        if (view.settingSel != i) {
+            keyTone(KeyEvent.KEYCODE_DPAD_DOWN)
+            view.settingSel = i
+            updateSettingRows()
+            return
+        }
+        val opens = page != Page.MAIN || i in 4..6 || i == ROW_RESTART
+        val code = when {
+            opens -> KeyEvent.KEYCODE_DPAD_CENTER
+            // The value sits on the right as "< value >": its far end steps forward, the rest of it back.
+            x in 0.55f..0.85f -> KeyEvent.KEYCODE_DPAD_LEFT
+            else -> KeyEvent.KEYCODE_DPAD_RIGHT
+        }
+        onKeyDown(code, KeyEvent(KeyEvent.ACTION_DOWN, code))
+    }
+
+    private fun touchNotif(i: Int) {
+        val item = notifItems.getOrNull(i) ?: return
+        keyTone(KeyEvent.KEYCODE_DPAD_CENTER)
+        openNotif(item)
+        refresh()
     }
 
     // ---- keys ----------------------------------------------------------------------------
@@ -1142,7 +1266,9 @@ class MainActivity : Activity() {
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
-            if (event.isTracking && !event.isCanceled) rightSoft()
+            // Touch phones: the Back gesture on the home screen does nothing (the right key app is a tap away).
+            val idleTouch = view.touch && view.mode == CarouselView.Mode.IDLE && notifFocus == -1 && pickIndex < 0
+            if (event.isTracking && !event.isCanceled && !idleTouch) rightSoft()
             return true
         }
         if (keyCode in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9) {
@@ -1169,6 +1295,7 @@ class MainActivity : Activity() {
     /** The app ring (every app, A-Z). */
     private fun showRing(keep: ComponentName? = null) {
         resetSearch()
+        view.typing = false
         val list = slots.allApps()
         view.setRing(list, list.indexOfFirst { it.component == keep }.coerceAtLeast(0))
         view.mode = CarouselView.Mode.MENU
@@ -1235,5 +1362,7 @@ class MainActivity : Activity() {
         private const val REQ_CONTACTS = 4
         private const val KEY_BACKUP_URI = "backup_uri"
         private val XMAS_NAMES = listOf("Auto", "On", "Off")
+        /** Small labels under the typing pad keys on the password page (1-9, *, 0, #). */
+        private val PASS_LETTERS = listOf(".,?!", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ", "aA", "Space", "")
     }
 }

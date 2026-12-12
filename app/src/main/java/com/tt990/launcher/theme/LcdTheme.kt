@@ -181,7 +181,7 @@ class LcdTheme(fonts: Fonts) : PixelKit(fonts) {
     override fun drawAppLabel(c: Canvas, cx: Float, top: Float, text: String) {
         val p = font(fonts.silkscreen, sz(10f, 9f), INK).apply { textAlign = Paint.Align.CENTER }
         var s = text
-        val max = sz(78f, 58f)
+        val max = labelMax(78f, 58f)
         while (s.length > 3 && p.measureText(s) > max) s = s.dropLast(1)
         if (s != text) s = s.dropLast(1) + "."
         ghostText(c, s, cx, capBaseline(p, top + sz(6f, 5f)), p)

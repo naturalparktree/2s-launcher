@@ -250,7 +250,7 @@ class GreenTheme(fonts: Fonts) : PixelKit(fonts) {
 
     override fun drawAppLabel(c: Canvas, cx: Float, top: Float, text: String) {
         val p = ps(8f, INK).apply { textAlign = Paint.Align.CENTER }
-        txt(c, clip(p, text.uppercase(), sz(70f, 54f)), cx, capBaseline(p, top + sz(7f, 5f)), p)
+        txt(c, clip(p, text.uppercase(), labelMax(70f, 54f)), cx, capBaseline(p, top + sz(7f, 5f)), p)
     }
 
     override fun drawClockBand(c: Canvas, r: RectF, time: String, weekday: String) {

@@ -20,7 +20,11 @@ enum class Role(val label: String, val tagline: String) {
     /** Not an app: toggles the flashlight. */
     TORCH("Torch", "Let there be light!"),
     /** Not an app: opens 2s launcher's own settings. */
-    LAUNCHER("2s settings", "Make it yours!")
+    LAUNCHER("2s settings", "Make it yours!"),
+    /** Not an app: the * key on the touch keypad (next palette). */
+    PALETTE("Palette", "New colours!"),
+    /** Not an app: the 0 key on the touch keypad (Ring / Vibrate / Silent). */
+    RINGER("Ringer", "Ring, buzz or hush!"),
 }
 
 /** One app in the ring / pinned slots. [role] is set when it's the default app for a role. */

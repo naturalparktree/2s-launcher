@@ -17,6 +17,9 @@ interface CarouselTheme {
      */
     var compact: Boolean
 
+    /** True on tall touch screens (Pixel): the idle apps are a 3x4 keypad with wider labels ("1 Contacts"). */
+    var tall: Boolean
+
     // ---- animation (set by the layout every frame) ----
 
     /** Frame time (uptime ms) for animations. */

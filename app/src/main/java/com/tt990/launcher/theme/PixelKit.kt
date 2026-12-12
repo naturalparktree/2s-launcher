@@ -13,6 +13,7 @@ import com.tt990.launcher.data.Role
 /** Shared drawing helpers for pixel-art themes (2b Pixel, 2c LCD, ...). */
 abstract class PixelKit(protected val fonts: Fonts) : CarouselTheme {
     override var compact = false
+    override var tall = false
     override var frameTime = 0L
     override var animate = false
     override var onIdle = false
@@ -60,6 +61,8 @@ abstract class PixelKit(protected val fonts: Fonts) : CarouselTheme {
 
     /** [large] on the TT990, [small] on compact screens. */
     protected fun sz(large: Float, small: Float) = if (compact) small else large
+    /** Widest app label: the keypad's "1 Contacts" labels get the whole column on tall screens. */
+    protected fun labelMax(large: Float, small: Float) = if (tall) 100f else sz(large, small)
     protected fun sz(large: Int, small: Int) = if (compact) small else large
 
     protected val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -109,6 +112,8 @@ abstract class PixelKit(protected val fonts: Fonts) : CarouselTheme {
         Role.SETTINGS -> PixelIcons.settings
         Role.TORCH -> PixelIcons.torch
         Role.LAUNCHER -> PixelIcons.settings
+        Role.PALETTE -> PixelIcons.palette
+        Role.RINGER -> PixelIcons.bell12
     }
 
     // ---- clock digits: classic 5x7 pixel digits (Pixelify's 5 reads like an S) ----

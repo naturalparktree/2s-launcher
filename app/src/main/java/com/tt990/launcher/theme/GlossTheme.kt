@@ -47,7 +47,7 @@ class GlossTheme(fonts: Fonts) : PixelKit(fonts) {
     private fun orbFor(app: AppEntry): IntArray = ORBS[when (app.role) {
         Role.PHONE -> 0; Role.TEXT -> 1; Role.CONTACTS -> 2; Role.CAMERA -> 3; Role.MUSIC -> 4
         Role.MAPS -> 5; Role.ALARM -> 6; Role.CALENDAR -> 2; Role.SETTINGS -> 3; Role.TORCH -> 2
-        Role.LAUNCHER -> 4
+        Role.LAUNCHER -> 4; Role.PALETTE -> 6; Role.RINGER -> 1
         null -> abs(app.component.packageName.hashCode()) % ORBS.size
     }]
 
@@ -65,6 +65,8 @@ class GlossTheme(fonts: Fonts) : PixelKit(fonts) {
         Role.SETTINGS to "M4 6h16 M4 12h16 M4 18h16 M8 4v4 M16 10v4 M10 16v4",
         Role.TORCH to "M7 3h10v4l-2 3v11H9V10L7 7z M7 7h10 M12 13v2",
         Role.LAUNCHER to "M4 6h16 M4 12h16 M4 18h16 M8 4v4 M16 10v4 M10 16v4",
+        Role.PALETTE to "M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-2 0-3h3a4 4 0 0 0 4-4c0-5-4-9-9-9z M7.5 11.5h.5 M10 7.5h.5 M15 7.5h.5",
+        Role.RINGER to "M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z M10 20a2 2 0 0 0 4 0",
     ).mapValues { Svg.parse(it.value) }
 
     private fun lineIcon(c: Canvas, role: Role, cx: Float, cy: Float, size: Float, color: Int = pal.ink) {
@@ -266,7 +268,7 @@ class GlossTheme(fonts: Fonts) : PixelKit(fonts) {
     override fun drawAppLabel(c: Canvas, cx: Float, top: Float, text: String) {
         val p = bold(sz(11f, 9f)).apply { textAlign = Paint.Align.CENTER }
         var s = text
-        val max = sz(78f, 58f)
+        val max = labelMax(78f, 58f)
         while (s.length > 3 && p.measureText(s) > max) s = s.dropLast(1)
         if (s != text) s = s.dropLast(1) + "."
         shadowText(c, s, cx, capBaseline(p, top + sz(6f, 5f)), p)

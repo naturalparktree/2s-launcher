@@ -44,7 +44,12 @@ data class IdleState(
     val unread: Int = 0,
     /** Apps on keys 1-8 (null = empty), for themes that show them on idle. */
     val keyApps: List<AppEntry?> = emptyList(),
+    /** Touch keypad (tall screens): 1-9, *, 0, #. Empty on the TTfones. */
+    val pad: List<PadKey> = emptyList(),
 )
+
+/** One key of the touch keypad: the key code it sends, its label and its app (null = empty key). */
+data class PadKey(val code: Int, val label: String, val app: AppEntry?)
 
 data class NotifRow(val app: AppEntry?, val title: String, val text: String, val time: String)
 
@@ -74,6 +79,10 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
         val bandTop: Float, val bandH: Float, val notifGap: Float, val notifRowH: Float,
         /** Most notification rows shown at once; the panel shrinks to fit them (more scroll). */
         val notifMaxRows: Int,
+        /** Menu ring: degrees between items and how many items either side of the middle. */
+        val ringStep: Float = 22f, val ringReach: Float = 3.5f,
+        /** Tall touch screens (Pixel): a 3x4 touch keypad replaces the dock, and taps work. */
+        val keypad: Boolean = false,
     ) {
         companion object {
             val LARGE = Dims(
@@ -95,12 +104,39 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
                 titleTop = 10f, panelTop = 50f, panelH = 160f, menuHintUp = 28f, menuHintRight = 8f,
                 bandTop = 8f, bandH = 46f, notifGap = 8f, notifRowH = 32f, notifMaxRows = 3,
             )
+
+            /** Tall phones (Pixel 8a, 1080x2400): 360 base px wide (3x), as tall as the screen allows. */
+            const val TALL_W = 360f
+            fun tall(h: Float): Dims {
+                val statusH = 34f; val softH = 44f
+                val midY = statusH + (h - statusH - softH) / 2
+                val panelH = 230f
+                val panelTop = midY - statusH - panelH / 2
+                return LARGE.copy(
+                    w = TALL_W, h = h, softH = softH,
+                    // A wide ring (centre far off-screen) so its items run down the whole height.
+                    ringCx = -300f, ringCy = midY, ringR = 400f, ringSmall = 48f, ringBig = 76f,
+                    ringStep = 10f, ringReach = 5.5f,
+                    panelLeft = 150f, panelW = 196f,
+                    titleTop = panelTop - 46f, panelTop = panelTop, panelH = panelH, menuHintUp = 30f,
+                    notifMaxRows = 4, keypad = true,
+                )
+            }
         }
     }
 
     companion object {
         const val SETTINGS_PER_PAGE = 4
-        const val RING_STEP_DEG = 22.0
+        /** Touch keypad: column pitch, row pitch and circle size (base px). */
+        const val PAD_PITCH_X = 104f
+        const val PAD_ROW_H = 88f
+        const val PAD_CIRCLE = 56f
+        const val TYPE_ROW_H = 66f
+        const val TYPE_CIRCLE = 44f
+        val SEARCH_LETTERS = listOf("", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ", "Del", "Space", "Clear")
+        private const val HIT_PAGE = 30_000
+        private const val HIT_NOTIF = 10_000
+        private const val HIT_ROW = 20_000
     }
 
     private var d = Dims.LARGE
@@ -121,7 +157,11 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        d = if (w >= Dims.LARGE.w && h >= Dims.LARGE.h) Dims.LARGE else Dims.COMPACT
+        d = when {
+            h >= w * 1.8f && w >= Dims.TALL_W -> Dims.tall(Math.floor(h / Math.floor(w / Dims.TALL_W.toDouble())).toFloat())
+            w >= Dims.LARGE.w && h >= Dims.LARGE.h -> Dims.LARGE
+            else -> Dims.COMPACT
+        }
         screen.set(0f, 0f, W, H)
         previewBmp = null
     }
@@ -262,14 +302,149 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
         invalidate()
     }
 
+    // ---- touch (tall screens only; the TTfones are driven by keys) ----
+
+    /** True on tall touch screens: the keypad is shown and taps work. */
+    val touch: Boolean get() = d.keypad
+
+    /** A tap or hold on a key: the key code, and true for a hold (speed dial on 1-9). */
+    var onTouchKey: ((code: Int, long: Boolean) -> Unit)? = null
+    /** A tap on a settings row: its index and where across the screen (0..1), for Left/Right. */
+    var onRowTap: ((index: Int, x: Float) -> Unit)? = null
+    /** A tap on a notification row. */
+    var onNotifTap: ((index: Int) -> Unit)? = null
+    /** Settings: previous (-1) or next (+1) page, from the page arrows or a vertical swipe. */
+    var onPage: ((dir: Int) -> Unit)? = null
+
+    /**
+     * Touch typing pad (1-9, *, 0, #) at the bottom of the app ring (toggled with "Find") and of the
+     * password page. [typeLetters] are the small labels under each key, in that order.
+     */
+    var typing = false
+        set(v) { field = v; invalidate() }
+    var typeLetters: List<String> = SEARCH_LETTERS
+        set(v) { field = v; invalidate() }
+    private val blankKey by lazy { AppEntry(android.content.ComponentName(context.packageName, "typekey"), "", null, null) }
+
+    /** Top of the typing pad (base px). */
+    private val typeTop get() = H - SOFT_H - 4 * TYPE_ROW_H - 6
+
+    private fun drawTypePad(c: Canvas) {
+        val top = typeTop
+        theme.drawMenuBackground(c, RectF(0f, top - 4, W, H - SOFT_H))
+        val digits = listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "*", "0", "#")
+        val codes = listOf(8, 9, 10, 11, 12, 13, 14, 15, 16, android.view.KeyEvent.KEYCODE_STAR, 7, android.view.KeyEvent.KEYCODE_POUND)
+        for (i in 0 until 12) {
+            val cx = W / 2 + (i % 3 - 1) * PAD_PITCH_X
+            val rowTop = top + (i / 3) * TYPE_ROW_H
+            val cy = rowTop + TYPE_CIRCLE / 2
+            theme.drawAppCircle(c, cx, cy, TYPE_CIRCLE, blankKey, false)
+            theme.drawAppLabel(c, cx, cy - d.dockLabelH / 2, digits[i])
+            theme.drawAppLabel(c, cx, rowTop + TYPE_CIRCLE + d.dockGap, typeLetters.getOrElse(i) { "" })
+            hits += Hit(RectF(cx - PAD_PITCH_X / 2, rowTop - 3, cx + PAD_PITCH_X / 2, rowTop + TYPE_ROW_H - 3), codes[i])
+        }
+    }
+
+    private class Hit(val r: RectF, val code: Int)
+    private class RingHit(val x: Float, val y: Float, val radius: Float, val off: Float)
+    /** Tap targets from the last frame, in base px. Later ones are on top. */
+    private val hits = ArrayList<Hit>()
+    private val ringHits = ArrayList<RingHit>()
+    private var drawScale = 1f
+    private var drawLeft = 0f
+    private var drawTop = 0f
+    private var dragAcc = 0f
+
+    private fun addSoftHits(softTop: Float) {
+        hits += Hit(RectF(0f, softTop, W / 3, H), android.view.KeyEvent.KEYCODE_MENU)
+        hits += Hit(RectF(W / 3, softTop, W * 2 / 3, H), android.view.KeyEvent.KEYCODE_DPAD_CENTER)
+        hits += Hit(RectF(W * 2 / 3, softTop, W, H), android.view.KeyEvent.KEYCODE_BACK)
+    }
+
+    private fun hitAt(e: android.view.MotionEvent): Hit? {
+        val x = (e.x - drawLeft) / drawScale; val y = (e.y - drawTop) / drawScale
+        return hits.lastOrNull { it.r.contains(x, y) }
+    }
+
+    private val gestures = android.view.GestureDetector(ctx, object : android.view.GestureDetector.SimpleOnGestureListener() {
+        override fun onDown(e: android.view.MotionEvent): Boolean { dragAcc = 0f; return true }
+
+        override fun onSingleTapUp(e: android.view.MotionEvent): Boolean {
+            val x = (e.x - drawLeft) / drawScale; val y = (e.y - drawTop) / drawScale
+            if (mode == Mode.MENU) {
+                // Tap the middle item to open it, another item to turn the ring to it.
+                ringHits.filter { (it.x - x) * (it.x - x) + (it.y - y) * (it.y - y) <= it.radius * it.radius }
+                    .minByOrNull { abs(it.off) }?.let {
+                        if (abs(it.off) < 0.5f) onTouchKey?.invoke(android.view.KeyEvent.KEYCODE_DPAD_CENTER, false)
+                        else turn(Math.round(it.off))
+                        return true
+                    }
+            }
+            val h = hitAt(e) ?: return true
+            when {
+                h.code == HIT_PAGE -> onPage?.invoke(if (x < W / 2) -1 else 1)
+                h.code >= HIT_ROW -> onRowTap?.invoke(h.code - HIT_ROW, x / W)
+                h.code >= HIT_NOTIF -> onNotifTap?.invoke(h.code - HIT_NOTIF)
+                else -> onTouchKey?.invoke(h.code, false)
+            }
+            return true
+        }
+
+        override fun onLongPress(e: android.view.MotionEvent) {
+            val h = hitAt(e) ?: return
+            if (h.code in android.view.KeyEvent.KEYCODE_1..android.view.KeyEvent.KEYCODE_9) {
+                performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                onTouchKey?.invoke(h.code, true)
+            }
+        }
+
+        override fun onScroll(e1: android.view.MotionEvent?, e2: android.view.MotionEvent, dx: Float, dy: Float): Boolean {
+            if (mode != Mode.MENU) return false
+            // Drag up = later apps. One step per item spacing (a row of 4 in grid menus).
+            val step = if (theme.gridMenu) 60f else (d.ringR * Math.toRadians(d.ringStep.toDouble())).toFloat()
+            dragAcc += dy / drawScale
+            while (dragAcc >= step) { dragAcc -= step; navDown() }
+            while (dragAcc <= -step) { dragAcc += step; navUp() }
+            return true
+        }
+
+        override fun onFling(e1: android.view.MotionEvent?, e2: android.view.MotionEvent, vx: Float, vy: Float): Boolean {
+            val vertical = abs(vy) > abs(vx) * 1.5f && abs(vy) > 600f
+            // Swipe up on the home screen opens the app ring.
+            if (mode == Mode.IDLE) {
+                if (vertical && vy < 0) onTouchKey?.invoke(android.view.KeyEvent.KEYCODE_MENU, false)
+                return true
+            }
+            // Settings: swipe up = next page, down = previous.
+            if (mode == Mode.SETTINGS) {
+                if (vertical && !settingsKeysPage) onPage?.invoke(if (vy < 0) 1 else -1)
+                return true
+            }
+            if (theme.gridMenu) return false
+            val steps = (-vy / drawScale / 500f).toInt().coerceIn(-15, 15)
+            if (steps != 0) turn(steps)
+            return true
+        }
+    })
+
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: android.view.MotionEvent): Boolean {
+        if (!touch) return super.onTouchEvent(e)
+        return gestures.onTouchEvent(e) || super.onTouchEvent(e)
+    }
+
     override fun onDraw(c: Canvas) {
         theme.compact = d === Dims.COMPACT  // themes are shared and can be swapped, so set it every frame
+        theme.tall = d.keypad
         theme.frameTime = SystemClock.uptimeMillis()
         theme.animate = mode != Mode.SETTINGS && motionAllowed()
         theme.onIdle = mode == Mode.IDLE
         val s = maxOf(1, minOf((width / W).toInt(), (height / H).toInt())).toFloat()
+        hits.clear(); ringHits.clear()
+        drawScale = s
+        drawLeft = ((width - W * s) / 2).toInt().toFloat(); drawTop = ((height - H * s) / 2).toInt().toFloat()
         c.save()
-        c.translate(((width - W * s) / 2).toInt().toFloat(), ((height - H * s) / 2).toInt().toFloat())
+        c.translate(drawLeft, drawTop)
         c.scale(s, s)
         c.clipRect(screen)
         theme.drawBackground(c, screen)
@@ -326,14 +501,21 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
         val softTop = H - SOFT_H
 
         // Dock row: circles, gap, label line, bottom padding. Or the theme's list (Teletext page index).
-        val n = st.dock.size.coerceAtMost(4)
-        val listH = theme.dockListHeight(n)
-        val dockTop = if (listH > 0) softTop - listH else softTop - d.dockPad - d.dockLabelH - d.dockGap - DOCK_CIRCLE
+        val pad = d.keypad && st.pad.isNotEmpty()
+        val n = if (pad) 0 else st.dock.size.coerceAtMost(4)
+        val listH = if (pad) 0f else theme.dockListHeight(n)
+        val dockTop = when {
+            pad -> softTop - 4 * PAD_ROW_H - 6
+            listH > 0 -> softTop - listH
+            else -> softTop - d.dockPad - d.dockLabelH - d.dockGap - DOCK_CIRCLE
+        }
+        if (live) addSoftHits(softTop)
         val moving = live && motionAllowed()
         theme.notifsShown = st.notifs.isNotEmpty()
         if (theme.customIdle) {
             theme.drawSoftKeys(c, RectF(0f, softTop, W, H), "Apps", if (st.notifFocus >= 0) "Open" else "Jump", if (st.notifFocus >= 0) "Back" else softLabel(st.rightKey))
-            val anim = theme.drawIdleScreen(c, RectF(0f, STATUS_H, W, softTop), st, SystemClock.uptimeMillis(), moving)
+            val anim = theme.drawIdleScreen(c, RectF(0f, STATUS_H, W, if (pad) dockTop else softTop), st, SystemClock.uptimeMillis(), moving)
+            if (pad) drawKeypad(c, st.pad, dockTop, live)
             removeCallbacks(sceneFrame)
             if (anim && moving && isShown) postDelayed(sceneFrame, 66)
             return
@@ -345,7 +527,8 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
         theme.drawSoftKeys(c, RectF(0f, softTop, W, H), "Apps", if (st.notifFocus >= 0) "Open" else "Jump", if (st.notifFocus >= 0) "Back" else softLabel(st.rightKey))
         val pitch = if (n <= 3) d.dockPitch3 else DOCK_PITCH
         val x0 = W / 2 - (n - 1) * pitch / 2
-        if (listH > 0) theme.drawDockList(c, RectF(0f, dockTop, W, softTop), st.dock.take(n))
+        if (pad) drawKeypad(c, st.pad, dockTop, live)
+        else if (listH > 0) theme.drawDockList(c, RectF(0f, dockTop, W, softTop), st.dock.take(n))
         else for (i in 0 until n) {
             val app = st.dock[i]
             val cx = x0 + i * pitch
@@ -353,7 +536,7 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
             theme.drawAppLabel(c, cx, dockTop + DOCK_CIRCLE + d.dockGap, app.shortLabel)
         }
 
-        if (st.notifs.isNotEmpty()) { drawNotifCentre(c, st, dockTop); return }
+        if (st.notifs.isNotEmpty()) { drawNotifCentre(c, st, dockTop, live); return }
 
         // Middle area: clock card + hint, with side bars, centred between strip and dock.
         // Themes with the hint above the dock: the hint box sits on the dock, the clock is centred above it.
@@ -377,6 +560,20 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
         if (hint) theme.drawHint(c, W / 2, cardTop + CARD_H + d.hintGap + d.hintH / 2, st.hint)
     }
 
+    /** The touch keypad: 4 rows of 3 app circles, each labelled with its key and app. */
+    private fun drawKeypad(c: Canvas, keys: List<PadKey>, top: Float, live: Boolean) {
+        for ((i, k) in keys.take(12).withIndex()) {
+            val cx = W / 2 + (i % 3 - 1) * PAD_PITCH_X
+            val rowTop = top + (i / 3) * PAD_ROW_H
+            val cy = rowTop + PAD_CIRCLE / 2
+            val app = k.app
+            val label = k.label
+            if (app != null) theme.drawAppCircle(c, cx, cy, PAD_CIRCLE, app, false)
+            theme.drawAppLabel(c, cx, if (app != null) rowTop + PAD_CIRCLE + d.dockGap else cy - d.dockLabelH / 2, label)
+            if (live) hits += Hit(RectF(cx - PAD_PITCH_X / 2, rowTop - 4, cx + PAD_PITCH_X / 2, rowTop + PAD_ROW_H - 4), k.code)
+        }
+    }
+
     /** Soft-key labels are short: long app names are cut to 8 characters with a dot. */
     private fun softLabel(s: String) = if (s.length > 9) s.take(8).trimEnd() + "." else s
 
@@ -387,7 +584,7 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
     }
 
     /** Compact clock band at the top, notification list in the middle. */
-    private fun drawNotifCentre(c: Canvas, st: IdleState, dockTop: Float) {
+    private fun drawNotifCentre(c: Canvas, st: IdleState, dockTop: Float, live: Boolean) {
         val bandTop = STATUS_H + theme.idleTopInset + d.bandTop
         val band = RectF(d.colInset, bandTop, W - d.colInset, bandTop + d.bandH)
         val barsTop = Math.round(band.centerY() - 59 / 2f).toFloat()
@@ -416,12 +613,14 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
             val n = st.notifs[idx]
             val top = panel.top + 6 + i * rowH
             theme.drawNotifRow(c, RectF(panel.left + 6, top, right, top + rowH), n.app, n.title, n.text, n.time, idx == focus)
+            if (live) hits += Hit(RectF(panel.left, top, panel.right, top + rowH), HIT_NOTIF + idx)
         }
     }
 
     /** Settings rows at the top, live half-size preview of the idle screen below. */
     private fun drawSettings(c: Canvas) {
         val softTop = H - SOFT_H
+        addSoftHits(softTop)
         if (settingsKeysPage) {
             theme.drawSoftKeys(c, RectF(0f, softTop, W, H), settingsLeft, settingsOk, "Back")
             // Rows scroll when they don't all fit (12 key rows on the TT290); the window follows the selection.
@@ -437,10 +636,12 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
             for (i in keysFirst until minOf(total, keysFirst + fit)) {
                 val (label, value) = settingRows[i]
                 theme.drawSettingRow(c, RectF(10f, top, W - 14, top + rowH), label, value, i == settingSel)
+                hits += Hit(RectF(0f, top, W, top + step), HIT_ROW + i)
                 top += step
             }
             var y = top + 18
             for (line in settingsHelp) { theme.drawHint(c, W / 2, y, line); y += 24 }
+            if (touch && typing) drawTypePad(c)
             return
         }
         theme.drawSoftKeys(c, RectF(0f, softTop, W, H), "", settingsMainOk, settingsMainBack)
@@ -452,11 +653,15 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
         for (i in first until minOf(first + SETTINGS_PER_PAGE, settingRows.size)) {
             val (label, value) = settingRows[i]
             theme.drawSettingRow(c, RectF(10f, top, W - 14, top + rowH - 4), label, value, i == settingSel)
+            hits += Hit(RectF(0f, top, W, top + rowH + 2), HIT_ROW + i)
             top += rowH + 2
         }
         top = STATUS_H + 8 + SETTINGS_PER_PAGE * (rowH + 2)
         if (pages > 1) {
-            theme.drawHint(c, W / 2, top + 7, "Page ${first / SETTINGS_PER_PAGE + 1}/$pages")
+            val label = "Page ${first / SETTINGS_PER_PAGE + 1}/$pages"
+            // Touch: arrows to tap (left half = previous page, right half = next).
+            theme.drawHint(c, W / 2, top + 7, if (touch) "<   $label   >" else label)
+            hits += Hit(RectF(0f, top - 6, W, top + 22), HIT_PAGE)
             top += 20
         }
 
@@ -470,7 +675,7 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
         theme.onIdle = false
         theme.drawOverlay(pc, screen)
         val ptop = Math.round(top + 6).toFloat()
-        val ph = minOf(H / 2, softTop - 12 - ptop)
+        val ph = if (d.keypad) softTop - 12 - ptop else minOf(H / 2, softTop - 12 - ptop)
         val pw = Math.round(ph * W / H).toFloat()
         val left = Math.round((W - pw) / 2).toFloat()
         theme.drawPreviewFrame(c, RectF(left - 2, ptop - 2, left + pw + 2, ptop + ph + 2))
@@ -479,9 +684,15 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
 
     private fun drawMenu(c: Canvas) {
         val softTop = H - SOFT_H
-        theme.drawSoftKeys(c, RectF(0f, softTop, W, H), "", if (picking) "Pick" else "Open", "Back")
+        addSoftHits(softTop)
+        val pad = touch && typing
+        theme.drawSoftKeys(c, RectF(0f, softTop, W, H), if (touch) (if (pad) "Hide" else "Find") else "", if (picking) "Pick" else "Open", "Back")
+        // With the typing pad up, the ring and panel move into the space above it.
+        val areaBottom = if (pad) typeTop - 4 else softTop
+        val shift = if (pad) (STATUS_H + areaBottom) / 2 - RING_CY else 0f
 
         theme.drawMenuBackground(c, RectF(0f, STATUS_H, W, softTop))
+        if (pad) drawTypePad(c)
         val n = ringApps.size
         if (n == 0) {
             theme.drawHint(c, W / 2, (STATUS_H + softTop) / 2, "No apps")
@@ -490,10 +701,10 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
 
         if (theme.customMenu) {
             val app = ringApps[selected]
-            theme.drawMenuScreen(c, RectF(0f, STATUS_H, W, softTop), ringApps, selected, when {
+            theme.drawMenuScreen(c, RectF(0f, STATUS_H, W, areaBottom), ringApps, selected, when {
                 search.isNotEmpty() -> "Find $search"
-                picking -> app.note ?: "Press OK to pick!"
-                else -> app.tagline
+                picking -> app.note ?: touchWords("Press OK to pick!")
+                else -> touchWords(app.tagline)
             })
             return
         }
@@ -502,34 +713,44 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
         // With fewer apps, show each once.
         val base = floor(ringPos).toInt()
         val frac = ringPos - base
-        val reach = if (n >= 7) 3.5f else (n - 1) / 2f + 0.5f
+        val full = (d.ringReach * 2).toInt()   // items shown when there are enough apps (7, or 11 on tall screens)
+        val reach = if (n >= full) d.ringReach else (n - 1) / 2f + 0.5f
         data class Item(val app: AppEntry, val off: Float)
         val items = ArrayList<Item>()
-        for (k in -4..5) {
+        val kMax = d.ringReach.toInt() + 2
+        for (k in -kMax..kMax) {
             val off = k - frac
             if (abs(off) > reach) continue
-            if (n < 7 && abs(off) >= reach) continue
+            if (n < full && abs(off) >= reach) continue
             items += Item(ringApps[Math.floorMod(base + k, n)], off)
         }
         // Far items first so the selected one sits on top.
         items.sortByDescending { abs(it.off) }
+        c.save()
+        c.clipRect(0f, STATUS_H, W, areaBottom)
         for (it in items) {
-            val a = Math.toRadians(it.off * RING_STEP_DEG)
+            val a = Math.toRadians((it.off * d.ringStep).toDouble())
             val x = RING_CX + RING_R * cos(a).toFloat()
-            val y = RING_CY + RING_R * sin(a).toFloat()
+            val y = RING_CY + shift + RING_R * sin(a).toFloat()
             val t = abs(it.off).coerceAtMost(1f)
             val d = (RING_BIG + (RING_SMALL - RING_BIG) * t).roundToInt().toFloat()
             theme.drawAppCircle(c, x.roundToInt().toFloat(), y.roundToInt().toFloat(), d, it.app, abs(it.off) < 0.5f)
+            if (y < areaBottom) ringHits += RingHit(x, y, d / 2 + 6, it.off)
         }
+        c.restore()
 
         val app = ringApps[selected]
-        theme.drawTitlePill(c, PANEL_LEFT, STATUS_H + d.titleTop, W - PANEL_LEFT - 8, app.label)
-        val panel = RectF(PANEL_LEFT, STATUS_H + d.panelTop, PANEL_LEFT + PANEL_W, STATUS_H + d.panelTop + d.panelH)
+        theme.drawTitlePill(c, PANEL_LEFT, STATUS_H + d.titleTop + shift, W - PANEL_LEFT - 8, app.label)
+        val panel = RectF(PANEL_LEFT, STATUS_H + d.panelTop + shift, PANEL_LEFT + PANEL_W, STATUS_H + d.panelTop + d.panelH + shift)
         theme.drawArtPanel(c, panel, app)
-        theme.drawMenuHint(c, W - d.menuHintRight, softTop - d.menuHintUp, when {
+        hits += Hit(RectF(panel.left, STATUS_H + d.titleTop + shift, panel.right, panel.bottom), android.view.KeyEvent.KEYCODE_DPAD_CENTER)
+        theme.drawMenuHint(c, W - d.menuHintRight, areaBottom - d.menuHintUp, when {
             search.isNotEmpty() -> "Find $search"
-            picking -> app.note ?: "Press OK to pick!"
-            else -> app.tagline
+            picking -> app.note ?: touchWords("Press OK to pick!")
+            else -> touchWords(app.tagline)
         })
     }
+
+    /** On touch screens "Press OK to ..." reads "Tap to ...". */
+    private fun touchWords(s: String) = if (touch) s.replace("Press OK to", "Tap to") else s
 }

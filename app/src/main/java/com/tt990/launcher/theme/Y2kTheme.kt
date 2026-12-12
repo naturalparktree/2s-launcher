@@ -46,7 +46,7 @@ class Y2kTheme(fonts: Fonts) : PixelKit(fonts) {
     private fun orbFor(app: AppEntry): IntArray = ORBS[when (app.role) {
         Role.PHONE -> 3; Role.TEXT -> 2; Role.CONTACTS -> 4; Role.CAMERA -> 5; Role.MUSIC -> 6
         Role.MAPS -> 1; Role.ALARM -> 0; Role.CALENDAR -> 4; Role.SETTINGS -> 2; Role.TORCH -> 5
-        Role.LAUNCHER -> 0
+        Role.LAUNCHER -> 0; Role.PALETTE -> 6; Role.RINGER -> 3
         null -> abs(app.component.packageName.hashCode()) % ORBS.size
     }]
 
@@ -322,7 +322,7 @@ class Y2kTheme(fonts: Fonts) : PixelKit(fonts) {
     override fun drawAppLabel(c: Canvas, cx: Float, top: Float, text: String) {
         val p = font(fonts.pixelifyBold, sz(11f, 9f), WHITE).apply { textAlign = Paint.Align.CENTER }
         var s = text
-        val max = sz(78f, 58f)
+        val max = labelMax(78f, 58f)
         while (s.length > 3 && p.measureText(s) > max) s = s.dropLast(1)
         if (s != text) s = s.dropLast(1) + "."
         deskText(c, s, cx, capBaseline(p, top + sz(6f, 5f)), p)

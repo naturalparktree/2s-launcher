@@ -335,7 +335,12 @@ class PetTheme(fonts: Fonts) : PixelKit(fonts) {
     override fun drawSideBars(c: Canvas, x: Float, top: Float, filled: Int, rightSide: Boolean, glyph: PixelIcon) {}
     override fun drawAppCircle(c: Canvas, cx: Float, cy: Float, diameter: Float, app: AppEntry, selected: Boolean) =
         monoIcon(c, app, cx, cy, if (diameter >= 60) 3 else 2, ink, pal.lcd)
-    override fun drawAppLabel(c: Canvas, cx: Float, top: Float, text: String) {}
+    /** Only the tall keypad labels its keys (on the shell, under the LCD). */
+    override fun drawAppLabel(c: Canvas, cx: Float, top: Float, text: String) {
+        if (!tall) return
+        val p = font(fonts.pixelifyMedium, 12f, pal.bezel).apply { textAlign = Paint.Align.CENTER }
+        c.drawText(text, cx, capBaseline(p, top + 7f), p)
+    }
     override fun drawClockBand(c: Canvas, r: RectF, time: String, weekday: String) {}
     override fun drawNotifPanel(c: Canvas, r: RectF, first: Int, visible: Int, total: Int) {}
     override fun drawNotifRow(c: Canvas, r: RectF, app: AppEntry?, title: String, text: String, time: String, selected: Boolean) {}

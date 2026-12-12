@@ -56,6 +56,9 @@ object PixelIcons {
     val settings = PixelIcon(12, "M1 2h10v1h-10z M1 6h10v1h-10z M1 10h10v1h-10z M3 1h2v3h-2z M7 5h2v3h-2z M4 9h2v3h-2z")
     val torch = PixelIcon(12, "M2 1h8v3h-1v1h-1v6h-4v-6h-1v-1h-1z",
         "M3 2h6v1h-6z M5 6h2v2h-2z")
+    val palette = PixelIcon(12, "M3 1h6v1h2v2h1v5h-2v-1h-2v2h1v2h-6v-1h-2v-2h-1v-6h1v-1h2z",
+        "M3 4h2v2h-2z M7 3h2v2h-2z M3 7h2v2h-2z")
+    val bell12 = PixelIcon(12, "M5 1h2v1h2v1h1v5h1v1h-10v-1h1v-5h1v-1h2z M5 10h2v1h-2z")
     val keypad = PixelIcon(12, "M1 1h2v2h-2z M5 1h2v2h-2z M9 1h2v2h-2z M1 5h2v2h-2z M5 5h2v2h-2z M9 5h2v2h-2z M1 9h2v2h-2z M5 9h2v2h-2z M9 9h2v2h-2z")
 
     /** 2s launcher logo: an 8x7 pixel spider. */

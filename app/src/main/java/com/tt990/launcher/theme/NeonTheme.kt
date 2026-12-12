@@ -299,7 +299,7 @@ class NeonTheme(fonts: Fonts) : PixelKit(fonts) {
 
     override fun drawAppLabel(c: Canvas, cx: Float, top: Float, text: String) {
         val p = ps(8f, pal.cool).apply { textAlign = Paint.Align.CENTER }
-        c.drawText(clip(p, text.uppercase(), sz(74f, 58f)), cx, capBaseline(p, top + sz(8f, 5f)), p)
+        c.drawText(clip(p, text.uppercase(), labelMax(74f, 58f)), cx, capBaseline(p, top + sz(8f, 5f)), p)
     }
 
     override fun drawClockBand(c: Canvas, r: RectF, time: String, weekday: String) {
