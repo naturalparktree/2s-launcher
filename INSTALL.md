@@ -1,6 +1,6 @@
 # Installing 2s launcher
 
-Made for the TTfone TT990 (Android 14). It works on other Android 14+ phones, but some keys may behave differently.
+Made for the TTfone TT990 (Android 14) and TT290 (Android 13). It works on other Android 13+ phones too: on keypad phones some keys may behave differently, and touch phones with a tall screen (like the Google Pixel 8a) get a touch layout.
 
 Your current launcher stays installed, so you can switch back at any time (see the end of this guide).
 
@@ -20,7 +20,7 @@ Download `2s-launcher-<version>.apk` from the [Releases page](https://github.com
 
 ## 3. Make it your home screen
 
-Press the **Home** key, pick **2s launcher** and choose **Always**.
+Press the **Home** key (on a touch phone: go home), pick **2s launcher** and choose **Always**.
 
 If you aren't asked: Settings > Apps > Default apps > Home app > **2s launcher**.
 
@@ -37,6 +37,14 @@ Everything else works without these.
 
 1. Settings > Notifications > **Device & app notifications** > 2s launcher, and turn it on.
 2. If the switch is greyed out or says **Restricted setting**: Android blocks this for apps installed from an APK. Go to Settings > Apps > 2s launcher, open the **⋮** menu (top right), choose **Allow restricted settings**, then try step 1 again.
+
+### Restart after updates (no computer needed)
+
+An update closes the launcher. To have it come back by itself: Settings (`#`) > **Update restart**, then allow **Display over other apps** for 2s launcher. On some phones this is a list: find 2s launcher in it.
+
+### Silent mode on touch phones (no computer needed)
+
+The first time you pick Silent (`0` on the keypad), the launcher opens Android's **Do Not Disturb access** page. Allow 2s launcher there, go back and pick Silent again.
 
 ### Silent mode, ringtone and TT990 shortcut keys (computer needed, once)
 
@@ -57,7 +65,7 @@ adb shell cmd notification allow_listener io.github.naturalparktree.twos/com.tt9
 
 | Line | What it enables |
 |---|---|
-| 1 | `0` on the home screen cycles Ring / Vibrate / **Silent** (without it: Ring / Vibrate only) |
+| 1 | `0` on the home screen cycles Ring / Vibrate / **Silent** (without it: Ring / Vibrate only). Not needed on touch phones, see above |
 | 2 | Settings > Ringtone can change the ringtone |
 | 3 | Settings > Keys can change the TT990's three hardware shortcut keys |
 | 4 | Notifications on the home screen (the same as the "no computer" steps above) |
@@ -72,15 +80,15 @@ To get updates automatically, add `https://github.com/naturalparktree/2s-launche
 
 ## Moving to another phone, or reinstalling
 
-Settings (`#`) > Backup > **Save** writes `Download/2s-launcher-backup.json`: theme, palettes, keys and speed dial. Copy that file over, install, then Settings > Backup > **Restore** and pick it.
+Settings (`#`) > Backup > **Save** writes `Download/2s-launcher-backup.json`: theme, palettes, keys, favorites and speed dial. Copy that file over, install, then Settings > Backup > **Restore** and pick it.
 
 Save asks for a password (typed twice). With one, the file is encrypted (AES-256) and Restore asks for it again. Leave it empty for a plain file. The backup holds your speed-dial names and numbers, and anything in Download can be read by other apps with file access, so a password is a good idea. There is no way to recover a forgotten password.
 
-On the password page: type like a text message (`1` = symbols, `0` = space and 0), Left deletes, `*` switches upper/lower case, OK is done.
+On the password page: type like a text message (`1` = symbols, `0` = space and 0), Left deletes, `*` switches upper/lower case, OK is done. On touch phones, tap a field and type with the phone's keyboard.
 
 ## Switching back to your old launcher
 
-Settings > Apps > Default apps > Home app, and pick your old launcher (on the TT990 it's **Launcher3**).
+Settings > Apps > Default apps > Home app, and pick your old launcher (on the TT990 it's **Launcher3**, on a Pixel **Pixel Launcher**).
 
 To remove 2s launcher completely, uninstall it after switching back: Settings > Apps > 2s launcher > Uninstall.
 
@@ -88,6 +96,8 @@ To remove 2s launcher completely, uninstall it after switching back: Settings > 
 
 - **Notifications stopped showing:** turn Notification access for 2s launcher off and on again (step 5). If they keep going missing, see the next section.
 - **A key shows as empty:** its app isn't installed. Pick another one in Settings (`#`) > Keys.
+- **Favorites says "No favorites yet":** add apps in Settings (`#`) > Favorites (last page).
+- **Two "2s launcher" apps:** one is a debug build (from building the code yourself). Both have the same name; keep one as Home and uninstall the other.
 - **Speed dial finds no contacts:** contacts must be in the phone's shared contacts, not only in an app's private storage.
 
 ### Notifications go missing (MediaTek phones, including the TT990)

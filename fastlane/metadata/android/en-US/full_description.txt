@@ -1,8 +1,9 @@
-<p>A home-screen launcher for keypad flip phones, in the style of 2000s phones. Made for the TTfone TT990 (320x480 screen). Everything works from the keys, no touch needed.</p>
+<p>A home-screen launcher for keypad flip phones, in the style of 2000s phones. Made for the TTfone TT990 and TT290. Everything works from the keys, no touch needed. On touch phones with a tall screen (like the Pixel 8a) it switches to a touch layout with an on-screen keypad.</p>
 <ul>
-<li>Four themes with their own palettes: Pixel, Vintage LCD, Gloss and Y2K Desktop, plus a seasonal Christmas theme with Santa, snow and a present countdown</li>
+<li>Eight themes with their own palettes and animations: Pixel, Vintage LCD, Gloss, Y2K Desktop, Handheld, Neon Arcade, Teletext and Pocket Pet, plus a seasonal Christmas theme with Santa, snow and a present countdown</li>
 <li>Idle screen with clock, date, signal and battery bars, unread texts and an optional notification list</li>
-<li>App ring with every installed app A-Z, or only the apps on your keys</li>
+<li>App ring with every installed app A-Z</li>
+<li>Favorites: a ring of the apps you pick, on the right soft key</li>
 <li>Keys 1-9 open an app, holding 1-9 calls a speed-dial contact</li>
 <li>Type to find, like texting</li>
 <li>Key sounds: dial tones, beep, chiptune, bubble, click</li>
@@ -10,4 +11,4 @@
 </ul>
 <p>No internet permission, no ads, no tracking. Call and End keys are never intercepted.</p>
 <p>Some extras (notifications on the home screen, Silent mode, ringtone, TT990 shortcut keys) need a one-time permission grant with adb. See the README for the commands.</p>
-<p>Designed and directed by naturalparktree, largely coded with an AI assistant (Claude, by Anthropic). Every change is tested by hand on a real TT990, and all the code is open for review.</p>
+<p>Designed and directed by naturalparktree, largely coded with an AI assistant (Claude, by Anthropic). Every change is tested by hand on real phones, and all the code is open for review.</p>
