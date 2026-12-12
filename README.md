@@ -4,7 +4,7 @@ A home-screen launcher for keypad flip phones, in the style of 2000s phones. Mad
 
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/01_pixel_idle.png" width="150" alt="Pixel theme"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/11_gloss_notifications.png" width="150" alt="Gloss theme with notifications"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/04_lcd_menu.png" width="150" alt="Vintage LCD app ring"> <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/08_y2k_menu.png" width="150" alt="Y2K Desktop app ring"> <img src="docs/themes/christmas.gif" width="150" alt="Christmas theme: Santa flying by">
 
-- Four themes, each with its own palettes: **Pixel**, **Vintage LCD**, **Gloss** and **Y2K Desktop**, plus a seasonal **Christmas** theme (Dec 1 to Jan 6). See every theme and palette in **[THEMES.md](THEMES.md)**.
+- Eight themes, each with its own palettes: **Pixel**, **Vintage LCD**, **Gloss**, **Y2K Desktop**, **Handheld**, **Neon Arcade**, **Teletext** and **Pocket Pet**, plus a seasonal **Christmas** theme (Dec 1 to Jan 6). See every theme and palette in **[THEMES.md](THEMES.md)**.
 - Idle screen with a clock, date, signal and battery bars, unread texts and an optional notification list.
 - An app ring with every installed app, A-Z.
 - Keys 1-9 open an app. Holding 1-9 calls a speed-dial contact.
@@ -101,4 +101,4 @@ The debug build installs as a separate app (`io.github.naturalparktree.twos.debu
 
 GPL-3.0, see [LICENSE](LICENSE). Copyright 2026 naturalparktree.
 
-Fonts (SIL Open Font License, files in `app/src/main/assets/licenses`): Pixelify Sans, Silkscreen, Sniglet, Comic Neue.
+Fonts (SIL Open Font License, files in `app/src/main/assets/licenses`): Pixelify Sans, Silkscreen, Sniglet, Comic Neue, Press Start 2P, VT323.

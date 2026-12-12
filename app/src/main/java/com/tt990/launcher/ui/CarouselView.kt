@@ -12,6 +12,7 @@ import android.view.View
 import android.view.animation.DecelerateInterpolator
 import com.tt990.launcher.data.AppEntry
 import com.tt990.launcher.theme.CarouselTheme
+import com.tt990.launcher.theme.Hud
 import com.tt990.launcher.theme.PixelIcons
 import kotlin.math.abs
 import kotlin.math.cos
@@ -37,6 +38,12 @@ data class IdleState(
     val rightKey: String = "",
     /** Status glyphs for the strip: ringer, Wi-Fi, Bluetooth, charging. */
     val icons: List<com.tt990.launcher.theme.PixelIcon> = emptyList(),
+    /** Short weekday and day, e.g. "Sat 12" (game-style HUD). */
+    val shortDate: String = "",
+    /** Unread texts (game-style HUD). */
+    val unread: Int = 0,
+    /** Apps on keys 1-8 (null = empty), for themes that show them on idle. */
+    val keyApps: List<AppEntry?> = emptyList(),
 )
 
 data class NotifRow(val app: AppEntry?, val title: String, val text: String, val time: String)
@@ -207,6 +214,13 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
         invalidate()
     }
 
+    // D-pad in the menu. Carousel: up/down turn the ring, left/right jump by letter.
+    // Grid themes (Pocket Pet): left/right step one app, up/down a row of 4.
+    fun navUp() = turn(if (theme.gridMenu) -4 else -1)
+    fun navDown() = turn(if (theme.gridMenu) 4 else 1)
+    fun navLeft() = if (theme.gridMenu) turn(-1) else jumpLetter(-1)
+    fun navRight() = if (theme.gridMenu) turn(1) else jumpLetter(1)
+
     /** Turns the ring one step. +1 = next app (down), -1 = previous (up). */
     fun turn(dir: Int) = turnBy(dir)
 
@@ -261,11 +275,22 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
             Mode.MENU -> drawMenu(c)
             Mode.SETTINGS -> drawSettings(c)
         }
-        theme.drawStatusStrip(c, RectF(0f, 0f, W, STATUS_H), idle.carrier, idle.dateTime, idle.icons)
+        drawStrip(c)
         theme.drawOverlay(c, screen)
         val ft = flashText
         if (ft != null && SystemClock.uptimeMillis() < flashUntil) theme.drawFlash(c, W / 2, H / 2, ft)
         c.restore()
+    }
+
+    /** The theme's HUD if it has one, else the status strip. */
+    private fun drawStrip(c: Canvas, preview: Boolean = false) {
+        val r = RectF(0f, 0f, W, STATUS_H)
+        val st = idle
+        val m = if (preview) Mode.IDLE else mode
+        val page = when (m) { Mode.IDLE -> 100; Mode.MENU -> 200; Mode.SETTINGS -> 300 }
+        val pos = if (m == Mode.MENU && ringApps.isNotEmpty()) "${selected + 1}/${ringApps.size}" else ""
+        if (!theme.drawHud(c, r, Hud(st.shortDate, st.dateTime, st.unread, st.batteryBars, st.icons, st.time, page, pos)))
+            theme.drawStatusStrip(c, r, st.carrier, st.dateTime, st.icons)
     }
 
     private var notifFirst = 0
@@ -292,18 +317,27 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
         val st = idle
         val softTop = H - SOFT_H
 
-        // Dock row: circles, gap, label line, bottom padding.
-        val dockTop = softTop - d.dockPad - d.dockLabelH - d.dockGap - DOCK_CIRCLE
+        // Dock row: circles, gap, label line, bottom padding. Or the theme's list (Teletext page index).
+        val n = st.dock.size.coerceAtMost(4)
+        val listH = theme.dockListHeight(n)
+        val dockTop = if (listH > 0) softTop - listH else softTop - d.dockPad - d.dockLabelH - d.dockGap - DOCK_CIRCLE
         val moving = live && motionAllowed()
+        if (theme.customIdle) {
+            theme.drawSoftKeys(c, RectF(0f, softTop, W, H), "Apps", if (st.notifFocus >= 0) "Open" else "Jump", if (st.notifFocus >= 0) "Back" else softLabel(st.rightKey))
+            val anim = theme.drawIdleScreen(c, RectF(0f, STATUS_H, W, softTop), st, SystemClock.uptimeMillis(), moving)
+            removeCallbacks(sceneFrame)
+            if (anim && moving && isShown) postDelayed(sceneFrame, 66)
+            return
+        }
         val animated = theme.drawIdleScene(c, RectF(0f, STATUS_H, W, softTop), dockTop - 10, SystemClock.uptimeMillis(), moving)
         removeCallbacks(sceneFrame)
         if (animated && moving && isShown) postDelayed(sceneFrame, 66)
 
         theme.drawSoftKeys(c, RectF(0f, softTop, W, H), "Apps", if (st.notifFocus >= 0) "Open" else "Jump", if (st.notifFocus >= 0) "Back" else softLabel(st.rightKey))
-        val n = st.dock.size.coerceAtMost(4)
         val pitch = if (n <= 3) d.dockPitch3 else DOCK_PITCH
         val x0 = W / 2 - (n - 1) * pitch / 2
-        for (i in 0 until n) {
+        if (listH > 0) theme.drawDockList(c, RectF(0f, dockTop, W, softTop), st.dock.take(n))
+        else for (i in 0 until n) {
             val app = st.dock[i]
             val cx = x0 + i * pitch
             theme.drawAppCircle(c, cx, dockTop + DOCK_CIRCLE / 2, DOCK_CIRCLE, app, false)
@@ -313,9 +347,15 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
         if (st.notifs.isNotEmpty()) { drawNotifCentre(c, st, dockTop); return }
 
         // Middle area: clock card + hint, with side bars, centred between strip and dock.
-        val midCy = (STATUS_H + dockTop) / 2
-        val hint = theme.showIdleHint
-        val stackH = CARD_H + d.hintGap + d.hintH  // same spot with or without the hint (Christmas hides it)
+        // Themes with the hint above the dock: the hint box sits on the dock, the clock is centred above it.
+        val hintAbove = theme.idleHintAboveDock && theme.showIdleHint
+        val boxH = if (d === Dims.COMPACT) 28f else 40f
+        val boxGap = if (d === Dims.COMPACT) 6f else 12f
+        val midBottom = if (hintAbove) dockTop - boxGap - boxH else dockTop
+        val midCy = (STATUS_H + theme.idleTopInset + midBottom) / 2
+        val hint = theme.showIdleHint && !hintAbove
+        if (hintAbove) theme.drawIdleHintBox(c, W / 2, dockTop - boxGap - boxH / 2, st.hint)
+        val stackH = if (hintAbove) CARD_H else CARD_H + d.hintGap + d.hintH  // same spot with or without the hint (Christmas hides it)
         val cardTop = Math.round(midCy - stackH / 2).toFloat()
         val barsTop = Math.round(midCy - 59 / 2f).toFloat()
         theme.drawSideBars(c, d.barsX, barsTop, st.signalBars, false, PixelIcons.antenna)
@@ -338,7 +378,8 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
 
     /** Compact clock band at the top, notification list in the middle. */
     private fun drawNotifCentre(c: Canvas, st: IdleState, dockTop: Float) {
-        val band = RectF(d.colInset, STATUS_H + d.bandTop, W - d.colInset, STATUS_H + d.bandTop + d.bandH)
+        val bandTop = STATUS_H + theme.idleTopInset + d.bandTop
+        val band = RectF(d.colInset, bandTop, W - d.colInset, bandTop + d.bandH)
         val barsTop = Math.round(band.centerY() - 59 / 2f).toFloat()
         theme.drawSideBars(c, d.barsX, barsTop, st.signalBars, false, PixelIcons.antenna)
         theme.drawSideBars(c, W - d.barsX, barsTop, st.batteryBars, true, PixelIcons.battery)
@@ -414,7 +455,7 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
         val pc = Canvas(bmp)
         theme.drawBackground(pc, screen)
         drawIdle(pc, live = false)
-        theme.drawStatusStrip(pc, RectF(0f, 0f, W, STATUS_H), idle.carrier, idle.dateTime, idle.icons)
+        drawStrip(pc, preview = true)
         theme.drawOverlay(pc, screen)
         val ptop = Math.round(top + 6).toFloat()
         val ph = minOf(H / 2, softTop - 12 - ptop)
@@ -432,6 +473,16 @@ class CarouselView(ctx: Context, var theme: CarouselTheme) : View(ctx) {
         val n = ringApps.size
         if (n == 0) {
             theme.drawHint(c, W / 2, (STATUS_H + softTop) / 2, "No apps")
+            return
+        }
+
+        if (theme.customMenu) {
+            val app = ringApps[selected]
+            theme.drawMenuScreen(c, RectF(0f, STATUS_H, W, softTop), ringApps, selected, when {
+                search.isNotEmpty() -> "Find $search"
+                picking -> app.note ?: "Press OK to pick!"
+                else -> app.tagline
+            })
             return
         }
 

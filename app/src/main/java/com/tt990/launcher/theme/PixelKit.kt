@@ -2,6 +2,7 @@ package com.tt990.launcher.theme
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
@@ -166,6 +167,42 @@ abstract class PixelKit(protected val fonts: Fonts) : CarouselTheme {
 
     /** Hook to recolour pixelated app icons (e.g. to 4 LCD shades). Return the pixel unchanged by default. */
     protected open fun mapPixel(argb: Int): Int = argb
+    /** Hook to recolour a whole 12x12 pixelated icon; by default each pixel goes through [mapPixel]. */
+    protected open fun mapIcon(b: Bitmap) {
+        for (y in 0 until 12) for (x in 0 until 12) b.setPixel(x, y, mapPixel(b.getPixel(x, y)))
+    }
+    /**
+     * Which pixels of a 12x12 icon are its glyph (for one-colour themes). Drops the icon's background
+     * (its most common colour, if it covers a quarter of the icon). If that leaves almost nothing or
+     * almost everything (gradient or dark-on-dark icons), splits the opaque pixels by brightness and
+     * keeps the smaller group.
+     */
+    protected fun glyphMask(px: IntArray): BooleanArray {
+        val opaque = BooleanArray(px.size) { Color.alpha(px[it]) >= 128 }
+        val bg = px.indices.filter { opaque[it] }.groupingBy { px[it] and 0xF0F0F0 }.eachCount()
+            .maxByOrNull { it.value }?.takeIf { it.value >= 36 }?.key
+        fun near(a: Int, b: Int): Boolean {
+            val dr = Color.red(a) - Color.red(b); val dg = Color.green(a) - Color.green(b); val db = Color.blue(a) - Color.blue(b)
+            return dr * dr + dg * dg + db * db < 40 * 40
+        }
+        val mask = BooleanArray(px.size) { opaque[it] && (bg == null || !near(px[it], bg)) }
+        val n = mask.count { it }
+        if (n in 8..100) return mask
+        fun lum(c: Int) = 0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)
+        val idx = px.indices.filter { opaque[it] }
+        if (idx.isEmpty()) return mask
+        val mean = idx.sumOf { lum(px[it]) } / idx.size
+        val light = BooleanArray(px.size) { opaque[it] && lum(px[it]) > mean + 12 }
+        val dark = BooleanArray(px.size) { opaque[it] && lum(px[it]) < mean - 12 }
+        val nl = light.count { it }; val nd = dark.count { it }
+        return when {
+            nl in 4..nd -> light
+            nd >= 4 && (nd < nl || nl < 4) -> dark
+            n > 0 -> mask
+            else -> opaque
+        }
+    }
+
     /** Cache key part so themes with different [mapPixel] don't share bitmaps. */
     protected open val pixelKey: String get() = ""
 
@@ -175,7 +212,7 @@ abstract class PixelKit(protected val fonts: Fonts) : CarouselTheme {
         return pixelated.getOrPut(pixelKey + app.component.flattenToString()) {
             val b = Bitmap.createBitmap(12, 12, Bitmap.Config.ARGB_8888)
             d.setBounds(0, 0, 12, 12); d.draw(Canvas(b))
-            for (y in 0 until 12) for (x in 0 until 12) b.setPixel(x, y, mapPixel(b.getPixel(x, y)))
+            mapIcon(b)
             b
         }
     }

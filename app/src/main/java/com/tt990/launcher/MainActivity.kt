@@ -35,6 +35,14 @@ import com.tt990.launcher.theme.CarouselTheme
 import com.tt990.launcher.theme.Fonts
 import com.tt990.launcher.theme.GlossPalette
 import com.tt990.launcher.theme.GlossTheme
+import com.tt990.launcher.theme.GreenPalette
+import com.tt990.launcher.theme.GreenTheme
+import com.tt990.launcher.theme.NeonPalette
+import com.tt990.launcher.theme.NeonTheme
+import com.tt990.launcher.theme.TeletextPalette
+import com.tt990.launcher.theme.TeletextTheme
+import com.tt990.launcher.theme.PetPalette
+import com.tt990.launcher.theme.PetTheme
 import com.tt990.launcher.theme.PixelTheme
 import com.tt990.launcher.theme.PixelPalette
 import com.tt990.launcher.theme.LcdTheme
@@ -375,10 +383,10 @@ class MainActivity : Activity() {
     private fun pickerKey(keyCode: Int, event: KeyEvent): Boolean {
         if (pickIndex < 0) return false
         when (keyCode) {
-            KeyEvent.KEYCODE_DPAD_UP -> view.turn(-1)
-            KeyEvent.KEYCODE_DPAD_DOWN -> view.turn(1)
-            KeyEvent.KEYCODE_DPAD_LEFT -> view.jumpLetter(-1)
-            KeyEvent.KEYCODE_DPAD_RIGHT -> view.jumpLetter(1)
+            KeyEvent.KEYCODE_DPAD_UP -> view.navUp()
+            KeyEvent.KEYCODE_DPAD_DOWN -> view.navDown()
+            KeyEvent.KEYCODE_DPAD_LEFT -> view.navLeft()
+            KeyEvent.KEYCODE_DPAD_RIGHT -> view.navRight()
             KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> closePicker(view.selectedApp)
             KeyEvent.KEYCODE_BACK -> return false   // handled on key up (tracked)
             in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> if (event.repeatCount == 0) typeKey(keyCode)
@@ -870,6 +878,10 @@ class MainActivity : Activity() {
         val lcd = LcdTheme(fonts)
         val gloss = GlossTheme(fonts)
         val y2k = Y2kTheme(fonts)
+        val green = GreenTheme(fonts)
+        val neon = NeonTheme(fonts)
+        val ttx = TeletextTheme(fonts)
+        val pet = PetTheme(fonts)
         xmasTheme = XmasTheme(fonts)
         readDebugDate(intent)
         themes = listOf(
@@ -877,6 +889,10 @@ class MainActivity : Activity() {
             ThemeSlot("LCD", "pal_lcd", lcd, LcdPalette.ALL.map { it.name }) { lcd.pal = LcdPalette.ALL[it] },
             ThemeSlot("Gloss", "pal_gloss", gloss, GlossPalette.ALL.map { it.name }) { gloss.pal = GlossPalette.ALL[it] },
             ThemeSlot("Y2K", "pal_y2k", y2k, Y2kPalette.ALL.map { it.name }) { y2k.pal = Y2kPalette.ALL[it] },
+            ThemeSlot("Handheld", "pal_green", green, GreenPalette.ALL.map { it.name }) { green.pal = GreenPalette.ALL[it] },
+            ThemeSlot("Neon", "pal_neon", neon, NeonPalette.ALL.map { it.name }) { neon.pal = NeonPalette.ALL[it] },
+            ThemeSlot("Teletext", "pal_ttx", ttx, TeletextPalette.ALL.map { it.name }) { ttx.pal = TeletextPalette.ALL[it] },
+            ThemeSlot("Pocket Pet", "pal_pet", pet, PetPalette.ALL.map { it.name }) { pet.pal = PetPalette.ALL[it] },
         )
         view = CarouselView(this, pixel)
         sounds = com.tt990.launcher.data.KeySounds(this)
@@ -1045,6 +1061,9 @@ class MainActivity : Activity() {
             notifFocus = notifFocus,
             rightKey = slots.rightKey?.shortLabel ?: "",
             icons = statusIcons(),
+            shortDate = DateFormat.format("EEE d", now).toString(),
+            unread = unread,
+            keyApps = slots.keySlots.take(8),
         )
     }
 
@@ -1079,10 +1098,10 @@ class MainActivity : Activity() {
                 if (!menu) showRing() else view.selectedApp?.let(::launch)
                 return true
             }
-            KeyEvent.KEYCODE_DPAD_UP -> { if (menu) view.turn(-1); return true }
-            KeyEvent.KEYCODE_DPAD_DOWN -> { if (menu) view.turn(1); return true }
-            KeyEvent.KEYCODE_DPAD_LEFT -> { if (menu) view.jumpLetter(-1); return true }
-            KeyEvent.KEYCODE_DPAD_RIGHT -> { if (menu) view.jumpLetter(1); return true }
+            KeyEvent.KEYCODE_DPAD_UP -> { if (menu) view.navUp(); return true }
+            KeyEvent.KEYCODE_DPAD_DOWN -> { if (menu) view.navDown(); return true }
+            KeyEvent.KEYCODE_DPAD_LEFT -> { if (menu) view.navLeft(); return true }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> { if (menu) view.navRight(); return true }
             KeyEvent.KEYCODE_SOFT_RIGHT -> { rightSoft(); return true }
             in KeyEvent.KEYCODE_1..KeyEvent.KEYCODE_9 -> {
                 if (menu) {
